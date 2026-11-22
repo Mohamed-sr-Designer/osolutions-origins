@@ -250,7 +250,6 @@ function courseHTML(p, c) {
                 aria-label="Mark ${esc(c.title)} complete">✓</button>
         <span class="course__code">${esc(c.code)}</span>
         <span class="course__title">${esc(c.title)}</span>
-        <span class="course__meta">${hrs(c) ? fmtH(hrs(c)) + ' h' : esc(c.duration)}</span>
         <span class="src src--${c.origin}">${c.origin === 'deck' ? 'From deck' : 'Added'}</span>
         <button class="course__more">Details <span aria-hidden="true">›</span></button>
       </div>
@@ -324,7 +323,6 @@ function pathHTML(p) {
         <div class="phase-head">
           <span class="phase-head__name">${esc(ch.name)}</span>
           <span class="phase-head__sub">${esc(ch.sub)}</span>
-          <span class="phase-head__hrs">${fmtH(mh)} hours</span>
         </div>`;
     }
 
@@ -344,7 +342,7 @@ function pathHTML(p) {
             <span class="stage__tag">${esc(r.st.tagline)}</span>
           </span>
           <span class="stage__side">
-            <span class="stage__count">${fmtH(r.hours)} h · ${r.done}/${r.total}</span>
+            <span class="stage__count">${r.done}/${r.total}</span>
             ${status}
             <span class="stage__caret" aria-hidden="true">›</span>
           </span>
@@ -410,7 +408,7 @@ function nextUpHTML(p) {
       <div class="nextup__body">
         <div class="nextup__label">Next course</div>
         <div class="nextup__title">${esc(n.course.title)}</div>
-        <p class="nextup__meta">${esc(n.row.label)} · stage ${n.row.index + 1} of ${n.row.count} · ${hrs(n.course) ? fmtH(hrs(n.course)) + ' h' : esc(n.course.duration)}</p>
+        <p class="nextup__meta">${esc(n.row.label)} · stage ${n.row.index + 1} of ${n.row.count}</p>
       </div>
       <button class="btn nextup__go" data-stage="${n.row.index}" data-cid="${n.course.id}">Open</button>
     </div>`;
@@ -492,7 +490,6 @@ function renderPerson(id) {
             <span class="chip-s">Level · ${esc(p.rank)}</span>
             ${nr ? `<span class="chip-s">Next level · ${esc(nr)}</span>` : ''}
             <span class="chip-s chip-s--a">${esc(p.statusTag)}</span>
-            <span class="chip-s">${fmtH(personHours(p))} hours of video · about ${fmtH(personHours(p) / WEEKS)} a week</span>
           </div>
         </div>
         <div class="phead__prog">

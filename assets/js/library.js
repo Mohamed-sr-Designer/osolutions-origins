@@ -153,7 +153,7 @@ function libCourseCard(x) {
     <div class="rec__top">
       <div>
         <div class="rec__meta"><span class="lvl lvl--${['', 'foundation', 'intermediate', 'senior'][x.level]}">${LIB_LEVELS[x.level]}</span>
-          <span class="rec__small">${hrs(c) ? fmtH(hrs(c)) + ' h' : ''} · ${x.videos.length} video${x.videos.length === 1 ? '' : 's'}</span></div>
+          <span class="rec__small">${x.videos.length} video${x.videos.length === 1 ? '' : 's'}</span></div>
         <h3 class="rec__title">${esc(c.title)}</h3>
       </div>
       <button class="btn ${mine ? '' : 'btn--ghost'} btn--small rec__add" data-add="${esc(c.id)}">${mine ? '✓ In my list' : '+ Add to my list'}</button>
@@ -201,9 +201,9 @@ function libResultsHTML() {
   const mx = Math.max(...r.topicHours.map(z => z.h), 1);
   let h = !r.picked.length ? '<p class="lede small">These topics are mostly videos, not full courses, so here are the best ones for your level.</p>' : `<div class="plan">
     <p class="eyebrow">Your plan</p>
-    <h2 class="h-l">${r.picked.length} course${r.picked.length === 1 ? '' : 's'}, ${fmtH(r.hours)} hours, about ${r.weeks} week${r.weeks === 1 ? '' : 's'}</h2>
-    <p class="lede small mt-s">Built from your answers. At ${r.hw} hours a week you can finish it in about ${r.weeks} week${r.weeks === 1 ? '' : 's'}. Start at step 1 and go in order. Remove anything you do not want.</p>
-    <div class="plan__split">${r.topicHours.map(z => `<div class="plan__row"><span>${esc(LIB_TOPICS.find(x => x.id === z.t).name)}</span><span class="plan__bar"><i style="width:${Math.round(z.h / mx * 100)}%"></i></span><b>${fmtH(z.h)} h</b></div>`).join('')}</div>
+    <h2 class="h-l">${r.picked.length} course${r.picked.length === 1 ? '' : 's'}, about ${r.weeks} week${r.weeks === 1 ? '' : 's'}</h2>
+    <p class="lede small mt-s">Built from your answers. You can finish it in about ${r.weeks} week${r.weeks === 1 ? '' : 's'}. Start at step 1 and go in order. Remove anything you do not want.</p>
+    <div class="plan__split">${r.topicHours.map(z => `<div class="plan__row"><span>${esc(LIB_TOPICS.find(x => x.id === z.t).name)}</span><span class="plan__bar"><i style="width:${Math.round(z.h / mx * 100)}%"></i></span><b></b></div>`).join('')}</div>
     <div class="plan__go"><button class="btn" id="lib-addall">${allIn ? '✓ Whole plan is in my list' : 'Add the whole plan to my list'}</button></div>
   </div>`;
   let wk = 0;
@@ -219,7 +219,7 @@ function libMineHTML() {
   const items = libState.mine.map(id => COURSE_INDEX[id]).filter(Boolean);
   if (!items.length) return '<p class="lede small">Your list is empty. Use “Add to my list” on any recommended course.</p>';
   const hours = items.reduce((s, c) => s + hrs(c), 0);
-  return `<div class="prog__top"><span><b>${items.length}</b> course${items.length === 1 ? '' : 's'} · <b>${fmtH(hours)}</b> hours</span></div>
+  return `<div class="prog__top"><span><b>${items.length}</b> course${items.length === 1 ? '' : 's'}</span></div>
     <ul class="mine">${items.map(c => `<li><span>${esc(c.title)}</span><button class="mine__x" data-rm="${esc(c.id)}" aria-label="Remove ${esc(c.title)}">✕</button></li>`).join('')}</ul>`;
 }
 
