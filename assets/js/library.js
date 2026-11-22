@@ -112,7 +112,7 @@ function libRecommend() {
   const all = libCourses();
   const queues = topics.map(t => {
     const q = all.filter(x => x.topic === t && (x.level === lv || x.level === lv + 1))
-      .sort((p, q2) => Math.abs(p.level - lv) - Math.abs(q2.level - lv) || p.level - q2.level || (p.c.hours || 0) - (q2.c.hours || 0));
+      .sort((p, q2) => Math.abs(p.level - lv) - Math.abs(q2.level - lv) || p.level - q2.level || hrs(p.c) - hrs(q2.c));
     return { t, q: (a.topics || []).includes(t) ? q : q.slice(0, 2) };
   });
   const picked = []; let hours = 0, more = true;
@@ -121,8 +121,8 @@ function libRecommend() {
     more = false;
     for (const { t, q } of queues) {
       const x = q.shift(); if (!x) continue; more = true;
-      if (used.has(x.c.id) || hours + (x.c.hours || 0) > cap) continue;
-      used.add(x.c.id); hours += x.c.hours || 0;
+      if (used.has(x.c.id) || hours + hrs(x.c) > cap) continue;
+      used.add(x.c.id); hours += hrs(x.c);
       const why = [];
       if ((a.topics || []).includes(t)) why.push('You picked ' + LIB_TOPICS.find(z => z.id === t).name);
       else why.push('Supports your goal: ' + goal.name.toLowerCase());
@@ -132,11 +132,11 @@ function libRecommend() {
   }
   if (goal) goal.pin.forEach(id => {
     const x = all.find(z => z.c.id === id);
-    if (x && !used.has(id) && hours + (x.c.hours || 0) <= cap + 6) { used.add(id); hours += x.c.hours || 0; picked.push({ ...x, why: 'Built for your goal: ' + goal.name.toLowerCase() }); }
+    if (x && !used.has(id) && hours + hrs(x.c) <= cap + 6) { used.add(id); hours += hrs(x.c); picked.push({ ...x, why: 'Built for your goal: ' + goal.name.toLowerCase() }); }
   });
   picked.sort((p, q2) => p.level - q2.level);   // easier first, stable within a level
   const weeks = Math.max(1, Math.round(hours / hw));
-  const topicHours = topics.map(t => ({ t, h: picked.filter(x => x.topic === t).reduce((s2, x) => s2 + (x.c.hours || 0), 0) })).filter(z => z.h);
+  const topicHours = topics.map(t => ({ t, h: picked.filter(x => x.topic === t).reduce((s2, x) => s2 + hrs(x.c), 0) })).filter(z => z.h);
   const extras = libAllVideos().filter(v => !v.course && topics.includes(v.topic) && (v.level === lv || v.level === lv + 1)).slice(0, 24);
   return { picked, hours, weeks, hw, goal, topicHours, extras, lv };
 }
@@ -153,7 +153,7 @@ function libCourseCard(x) {
     <div class="rec__top">
       <div>
         <div class="rec__meta"><span class="lvl lvl--${['', 'foundation', 'intermediate', 'senior'][x.level]}">${LIB_LEVELS[x.level]}</span>
-          <span class="rec__small">${c.hours ? c.hours + ' h' : ''} · ${x.videos.length} video${x.videos.length === 1 ? '' : 's'}</span></div>
+          <span class="rec__small">${hrs(c) ? fmtH(hrs(c)) + ' h' : ''} · ${x.videos.length} video${x.videos.length === 1 ? '' : 's'}</span></div>
         <h3 class="rec__title">${esc(c.title)}</h3>
       </div>
       <button class="btn ${mine ? '' : 'btn--ghost'} btn--small rec__add" data-add="${esc(c.id)}">${mine ? '✓ In my list' : '+ Add to my list'}</button>
@@ -201,14 +201,14 @@ function libResultsHTML() {
   const mx = Math.max(...r.topicHours.map(z => z.h), 1);
   let h = !r.picked.length ? '<p class="lede small">These topics are mostly videos, not full courses, so here are the best ones for your level.</p>' : `<div class="plan">
     <p class="eyebrow">Your plan</p>
-    <h2 class="h-l">${r.picked.length} course${r.picked.length === 1 ? '' : 's'}, ${r.hours} hours, about ${r.weeks} week${r.weeks === 1 ? '' : 's'}</h2>
+    <h2 class="h-l">${r.picked.length} course${r.picked.length === 1 ? '' : 's'}, ${fmtH(r.hours)} hours, about ${r.weeks} week${r.weeks === 1 ? '' : 's'}</h2>
     <p class="lede small mt-s">Built from your answers. At ${r.hw} hours a week you can finish it in about ${r.weeks} week${r.weeks === 1 ? '' : 's'}. Start at step 1 and go in order. Remove anything you do not want.</p>
-    <div class="plan__split">${r.topicHours.map(z => `<div class="plan__row"><span>${esc(LIB_TOPICS.find(x => x.id === z.t).name)}</span><span class="plan__bar"><i style="width:${Math.round(z.h / mx * 100)}%"></i></span><b>${z.h} h</b></div>`).join('')}</div>
+    <div class="plan__split">${r.topicHours.map(z => `<div class="plan__row"><span>${esc(LIB_TOPICS.find(x => x.id === z.t).name)}</span><span class="plan__bar"><i style="width:${Math.round(z.h / mx * 100)}%"></i></span><b>${fmtH(z.h)} h</b></div>`).join('')}</div>
     <div class="plan__go"><button class="btn" id="lib-addall">${allIn ? '✓ Whole plan is in my list' : 'Add the whole plan to my list'}</button></div>
   </div>`;
   let wk = 0;
   h += '<div class="steps">' + r.picked.map((x, i) => {
-    const start = Math.floor(wk) + 1; wk += (x.c.hours || 0) / r.hw;
+    const start = Math.floor(wk) + 1; wk += hrs(x.c) / r.hw;
     return `<div class="step"><div class="step__n">${i + 1}</div><div class="step__b"><div class="step__when">${Math.ceil(wk) > start ? 'Weeks ' + start + ' to ' + Math.ceil(wk) : 'Week ' + start} · ${esc(x.why)}</div>${libCourseCard(x)}</div></div>`;
   }).join('') + '</div>';
   if (r.extras.length) h += `<div class="lib-more"><div class="sub-label">Extra videos on your topics</div><div class="vids__grid">${r.extras.map(libVidCard).join('')}</div></div>`;
@@ -218,8 +218,8 @@ function libResultsHTML() {
 function libMineHTML() {
   const items = libState.mine.map(id => COURSE_INDEX[id]).filter(Boolean);
   if (!items.length) return '<p class="lede small">Your list is empty. Use “Add to my list” on any recommended course.</p>';
-  const hours = items.reduce((s, c) => s + (c.hours || 0), 0);
-  return `<div class="prog__top"><span><b>${items.length}</b> course${items.length === 1 ? '' : 's'} · <b>${hours}</b> hours</span></div>
+  const hours = items.reduce((s, c) => s + hrs(c), 0);
+  return `<div class="prog__top"><span><b>${items.length}</b> course${items.length === 1 ? '' : 's'} · <b>${fmtH(hours)}</b> hours</span></div>
     <ul class="mine">${items.map(c => `<li><span>${esc(c.title)}</span><button class="mine__x" data-rm="${esc(c.id)}" aria-label="Remove ${esc(c.title)}">✕</button></li>`).join('')}</ul>`;
 }
 
