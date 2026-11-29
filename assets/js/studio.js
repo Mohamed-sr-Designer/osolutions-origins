@@ -157,13 +157,13 @@ function stSave() { try { localStorage.setItem(ST_KEY, JSON.stringify(S)); } cat
 window.stState = () => S;
 
 const ST_STEPS = [
-  ['brief', 'Brief', 'Industry and art direction'],
-  ['people', 'People', 'Who is in the shot'],
-  ['place', 'Place', 'Where it happens'],
-  ['camera', 'Camera', 'Angle, shot, lens'],
-  ['light', 'Light', 'Source and direction'],
-  ['look', 'Look', 'Layout, colour, reference'],
-  ['finish', 'Finish', 'Rules and output']
+  ['brief', 'Idea', 'Which client field, and which direction?'],
+  ['people', 'People', 'Who is in the shot?'],
+  ['place', 'Place', 'Where are we?'],
+  ['camera', 'Camera', 'Where does the camera stand?'],
+  ['light', 'Light', 'What light, and from where?'],
+  ['look', 'Look', 'How does the frame look?'],
+  ['finish', 'Output', 'Which model and size?']
 ];
 
 /* ---------- helpers ---------- */
@@ -202,119 +202,131 @@ function stPeopleOn() { return S.people !== 'none'; }
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
 /* ---------- steps ---------- */
+const GEN = k => IMG + 'gen/' + k + '.jpg';
+const ST_ICON = { auto: 'car', bank: 'landmark', beauty: 'sparkles', comm: 'building-2', const: 'hard-hat', edu: 'graduation-cap', electro: 'smartphone', events: 'ticket', fashion: 'shirt', fmcg: 'shopping-basket', frag: 'spray-can', fresh: 'beef', gov: 'flag', health: 'stethoscope', home: 'washing-machine', hotel: 'bed-double', insure: 'shield-check', interior: 'sofa', jewel: 'gem', kids: 'baby', logi: 'truck', pharma: 'pill', resi: 'house', rest: 'utensils-crossed', retail: 'shopping-bag', sport: 'dumbbell', tech: 'cpu', travel: 'plane' };
+function stMore(id, label, html) {
+  const open = (S.open || {})[id];
+  return `<details class="st-more" data-more="${id}" ${open ? 'open' : ''}><summary>${label}</summary><div class="st-more__b">${html}</div></details>`;
+}
+const stGrid = (cls, items) => `<div class="st-pcs ${cls}">${items}</div>`;
+
 function stepBrief() {
   const i = stInd();
-  const groups = [...new Set(STUDIO_IND.map(x => x.g))];
+  const tiles = STUDIO_IND.map(x => `<button type="button" class="st-ind ${S.ind === x.id ? 'is-on' : ''}" data-ind="${x.id}"><i data-lucide="${ST_ICON[x.id] || 'circle'}"></i><span>${esc(x.n)}</span></button>`).join('');
   return `
-    ${stF('Industry', `<select class="st-in st-sel st-sel--big" data-sel="ind"><option value="">Choose the client's industry</option>${groups.map(g => `<optgroup label="${esc(g)}">${STUDIO_IND.filter(x => x.g === g).map(x => `<option value="${x.id}" ${S.ind === x.id ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</optgroup>`).join('')}</select>`)}
+    ${i && !S.indOpen ? `<div class="st-picked"><span class="st-picked__ic"><i data-lucide="${ST_ICON[i.id]}"></i></span><b>${esc(i.n)}</b><button type="button" class="btn btn--ghost btn--small" data-indopen="1">Change</button></div>`
+      : `<div class="st-inds">${tiles}</div>`}
     ${i ? `
-      <div class="st-label mt-s">Art direction <span class="st-hint">Pick one of three, or write your own below.</span></div>
+      <div class="st-label mt-s">Pick a direction</div>
       <div class="st-dirs">${i.dirs.map((d, n) => {
         const ad = ST_AD[i.id + '-' + n] || [d.k, '', ''];
-        return `
-        <button type="button" class="st-dir ${S.dir === n && !S.ownDir ? 'is-on' : ''}" data-dir="${n}">
+        return `<button type="button" class="st-dir ${S.dir === n && !S.ownDir ? 'is-on' : ''}" data-dir="${n}">
           <span class="st-dir__img"><img src="${IMG}ind/${i.id}-${n}.jpg" alt="" loading="lazy"><span class="st-dir__pal">${d.pal.map(c => `<i style="background:${c}"></i>`).join('')}</span></span>
-          <span class="st-dir__b">
-            <span class="st-dir__t">${esc(d.t)}</span>
-            <span class="st-dir__idea">${esc(ad[0])}</span>
-            ${ad[1] ? `<span class="st-dir__mood">${ad[1].split(', ').map(m => `<i>${esc(m)}</i>`).join('')}</span>` : ''}
-            ${ad[2] ? `<span class="st-dir__shoot"><b>Shoot</b> ${esc(ad[2])}</span>` : ''}
-          </span>
+          <span class="st-dir__b"><span class="st-dir__t">${esc(d.t)}</span><span class="st-dir__idea">${esc(ad[0])}</span>
+          ${ad[1] ? `<span class="st-dir__mood">${ad[1].split(', ').map(m => `<i>${esc(m)}</i>`).join('')}</span>` : ''}</span>
         </button>`; }).join('')}</div>
-      <input class="st-in st-own" data-in="ownDir" value="${esc(S.ownDir || '')}" placeholder="Or write your own art direction: the idea, the mood, how to shoot it" autocomplete="off">
-      <div class="st-tags"><span class="st-label">Tags</span>${i.tags.map(t => `<button type="button" class="st-tag" data-copy="${esc(t)}" title="Copy">${esc(t)}</button>`).join('')}</div>
-      <p class="st-when"><b>Avoid</b> ${esc(i.neg)}</p>` : `
-      <p class="st-empty">Pick an industry to see its three art directions with example photos.</p>
-      <input class="st-in st-own" data-in="ownDir" value="${esc(S.ownDir || '')}" placeholder="Or skip and write your own art direction" autocomplete="off">`}`;
+      ${stMore('brief', 'More: write your own, tags, things to avoid', `
+        <input class="st-in" data-in="ownDir" value="${esc(S.ownDir || '')}" placeholder="Your own art direction: the idea, the mood, how to shoot it" autocomplete="off">
+        ${stDir() ? `<p class="st-when"><b>Shoot</b> ${esc((ST_AD[S.ind + '-' + S.dir] || [])[2] || '')}</p>` : ''}
+        <div class="st-tags"><span class="st-label">Tags</span>${i.tags.map(t => `<button type="button" class="st-tag" data-copy="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <p class="st-when"><b>Avoid</b> ${esc(i.neg)}</p>`)}` : `<input class="st-in st-own mt-s" data-in="ownDir" value="${esc(S.ownDir || '')}" placeholder="Or skip and write your own idea" autocomplete="off">`}`;
 }
 function stepPeople() {
   const sugg = stClothes(S.culture, S.gender === 'mixed' ? 'man' : S.gender, S.age);
   return `
-    ${stF('How many people', stChips('people', ST_OPT.people))}
+    ${stChips('people', ST_OPT.people)}
     ${stPeopleOn() ? `
       <div class="st-row">
-        ${stF('Gender', stChips('gender', S.people === 'one' ? ST_OPT.gender.slice(0, 2) : ST_OPT.gender))}
-        ${stF('Culture', stSelect('culture', ST_OPT.culture) + stOwn('culture', ST_OPT.culture, 'Or type a culture'))}
+        ${stF('Who', stChips('gender', S.people === 'one' ? ST_OPT.gender.slice(0, 2) : ST_OPT.gender))}
+        ${stF('Age', stChips('age', ST_OPT.age))}
       </div>
-      ${stF('Age', stChips('age', ST_OPT.age))}
-      ${stF('Doing what', stInput('action', 'For example: talking to a client across a desk'))}
-      ${stF('Clothing', stInput('clothing', sugg), 'Empty uses the suggestion')}
-      ${stF('Also in the shot', stInput('subject', 'Optional. A laptop turned away, a coffee cup'))}` :
-      stF('What is in the shot', stInput('subject', 'For example: a perfume bottle on a stone ledge'))}
-    <p class="st-when"><b>Tip</b> One person is the safest start. Groups break more often.</p>`;
+      ${stF('Doing what?', stInput('action', 'Talking to a client across a desk'))}
+      ${stMore('people', `More: culture (${esc(S.culture)}), clothing, extras`, `
+        ${stF('Culture', stSelect('culture', ST_OPT.culture) + stOwn('culture', ST_OPT.culture, 'Or type a culture'))}
+        ${stF('Clothing', stInput('clothing', sugg), 'Empty uses the suggestion')}
+        ${stF('Also in the shot', stInput('subject', 'A laptop turned away, a coffee cup'))}`)}` :
+      stF('What is in the shot?', stInput('subject', 'A perfume bottle on a stone ledge'))}`;
 }
 function stepPlace() {
   const cities = ST_COUNTRY[S.country] || [];
   return `
+    ${stGrid('st-pcs--6 st-pcs--sm', ST_OPT.place.map(v => stPhoto('place', v, v, '', GEN('place-' + slugOf(v)))).join(''))}
+    ${stOwn('place', ST_OPT.place, 'Or describe your own place')}
     <div class="st-row">
       ${stF('Country', stSelect('country', Object.keys(ST_COUNTRY)))}
       ${stF('City', cities.length ? stSelect('city', ['Any city', ...cities]) : stInput('cityOther', 'City and country'))}
     </div>
-    ${stF('Setting', stChips('place', ST_OPT.place) + stOwn('place', ST_OPT.place, 'Or describe your own place'))}
-    ${stF('Time of day', stChips('time', ST_OPT.time) + stOwn('time', ST_OPT.time, 'Or type a time'))}
-    ${stF('Place details', stInput('placeNote', 'Optional. A large window, a wooden desk'))}`;
+    ${stMore('place', `More: time of day (${esc(S.time)}), details`, `
+      ${stGrid('st-pcs--7 st-pcs--sm', ST_OPT.time.map(v => stPhoto('time', v, v, '', GEN('time-' + slugOf(v)))).join(''))}
+      ${stOwn('time', ST_OPT.time, 'Or type a time')}
+      ${stF('Place details', stInput('placeNote', 'A large window, a wooden desk'))}`)}`;
 }
 function stepCamera() {
-  const si = ST_SHOT.findIndex(x => x[0] === S.shot), fi = ST_FOCUS.findIndex(x => x[0] === S.focus);
   return `
     <div class="st3d-wrap">
       <div class="st3d" id="st3d"></div>
       <div class="st3d-vf"><span>What the camera sees</span></div>
-      <div class="st3d-hud"><b>${esc(S.angle)}</b> · ${esc(S.shot)} · ${esc(S.lens)}</div>
-      <div class="st3d-hint">Drag to look around</div>
+      <div class="st3d-nav">
+        <button type="button" data-v3="home" title="Home view (5)">⌂</button>
+        <button type="button" data-v3="front" title="Front (1)">Front <kbd>1</kbd></button>
+        <button type="button" data-v3="side" title="Side (3)">Side <kbd>3</kbd></button>
+        <button type="button" data-v3="top" title="Top (7)">Top <kbd>7</kbd></button>
+        <button type="button" data-v3="camera" class="st3d-cam" title="Look through the camera (0)">◉ Camera <kbd>0</kbd></button>
+      </div>
+      <div class="st3d-hint"><span class="h-scene">Drag to orbit · Right-drag or Shift to pan · Scroll to zoom</span><span class="h-cam">Drag to move the camera · Scroll to move closer</span></div>
     </div>
-    ${stF('Angle', `<div class="st-pcs st-pcs--6">${ST_ANGLE.map(([v, t]) => stPhoto('angle', v, v, '', `${IMG}term/${slugOf(v)}.jpg`)).join('')}</div>${stTipRow('angle', ST_ANGLE)}${stOwn('angle', ST_ANGLE, 'Or write your own angle')}`)}
-    <div class="st-row">
-      ${stF('Shot size', `<input type="range" class="st-range" min="0" max="${ST_SHOT.length - 1}" value="${si}" data-range="shot"><div class="st-range__l"><span>Detail</span><b>${esc(S.shot)}</b><span>Far</span></div>${stTipRow('shot', ST_SHOT)}${stOwn('shot', ST_SHOT, 'Or your own framing')}`)}
-      ${stF('Focus', `<input type="range" class="st-range" min="0" max="${ST_FOCUS.length - 1}" value="${fi}" data-range="focus"><div class="st-range__l"><span>Soft</span><b>${esc(S.focus)}</b><span>Sharp</span></div>${stTipRow('focus', ST_FOCUS)}`)}
-    </div>
-    ${stF('Lens', stChips('lens', ST_LENS.map(x => x[0])) + stTipRow('lens', ST_LENS) + stOwn('lens', ST_LENS, 'Or your own lens'))}
-    ${stF('Camera look', stChips('look', ST_LOOK.map(x => x[0])) + stTipRow('look', ST_LOOK) + stOwn('look', ST_LOOK, 'Or your own camera or film look'))}`;
+    ${stF('Angle', stGrid('st-pcs--6 st-pcs--sm', ST_ANGLE.map(([v]) => stPhoto('angle', v, v, '', `${IMG}term/${slugOf(v)}.jpg`)).join('')) + stTipRow('angle', ST_ANGLE) + stOwn('angle', ST_ANGLE, 'Or your own angle, or move the camera above'))}
+    ${stF('Shot size', stGrid('st-pcs--7 st-pcs--sm', ST_SHOT.map(([v]) => stPhoto('shot', v, v, '', GEN('shot-' + slugOf(v)))).join('')) + stTipRow('shot', ST_SHOT))}
+    ${stMore('camera', `More: lens (${esc(S.lens)}), focus, camera look`, `
+      ${stF('Lens', stGrid('st-pcs--6 st-pcs--sm', ST_LENS.map(([v]) => stPhoto('lens', v, v, '', GEN('lens-' + slugOf(v)))).join('')) + stTipRow('lens', ST_LENS) + stOwn('lens', ST_LENS, 'Or your own lens'))}
+      ${stF('Focus', stGrid('st-pcs--5 st-pcs--sm', ST_FOCUS.map(([v]) => stPhoto('focus', v, v.replace(/^(shallow depth of field|soft background|deep focus), /, ''), '', GEN('focus-' + slugOf(v)))).join('')) + stTipRow('focus', ST_FOCUS))}
+      ${stF('Camera look', stGrid('st-pcs--6 st-pcs--sm', ST_LOOK.map(([v]) => stPhoto('look', v, v, '', GEN('look-' + slugOf(v)))).join('')) + stTipRow('look', ST_LOOK) + stOwn('look', ST_LOOK, 'Or your own film look'))}`)}`;
 }
 function stepLight() {
   const tab = S.lightTab || 'Natural';
+  const dirImg = ([v, , img, flip]) => v === 'side lit from right' ? [GEN('ldir-side-lit-from-right'), false] : v === 'front soft light' ? [GEN('ldir-front-soft-light'), false] : [`${IMG}term/${img}.jpg`, flip];
   return `
     <div class="st-tabs">${Object.keys(ST_LIGHT).map(t => `<button type="button" class="st-tab ${tab === t ? 'is-on' : ''}" data-ltab="${t}">${t}</button>`).join('')}</div>
-    <div class="st-pcs st-pcs--3">${ST_LIGHT[tab].map(([v, tip]) => stPhoto('light', v, v, tip, `${IMG}term/${slugOf(v)}.jpg`)).join('')}</div>
-    ${stOwn('light', Object.values(ST_LIGHT).flat(), 'Or describe your own light')}
-    ${stF('Where the light comes from', `<div class="st-pcs st-pcs--4">${ST_LDIR.map(([v, tip, img, flip]) => stPhoto('ldir', v, v, tip, `${IMG}term/${img}.jpg`, flip)).join('')}</div>${stOwn('ldir', ST_LDIR, 'Or your own direction, for example: light from a doorway on the right')}`)}
-    <p class="st-when"><b>Tip</b> Always say where the light comes from. It is the fastest way to stop an image looking generated.</p>`;
+    ${stGrid('st-pcs--6 st-pcs--sm', ST_LIGHT[tab].map(([v]) => stPhoto('light', v, v, '', `${IMG}term/${slugOf(v)}.jpg`)).join(''))}
+    ${stTipRow('light', Object.values(ST_LIGHT).flat())}
+    ${stF('From where?', stGrid('st-pcs--7 st-pcs--sm', ST_LDIR.map(d => { const [src, flip] = dirImg(d); return stPhoto('ldir', d[0], d[0], '', src, flip); }).join('')) + stTipRow('ldir', ST_LDIR))}
+    ${stMore('light', 'More: write your own light', `${stOwn('light', Object.values(ST_LIGHT).flat(), 'Describe your own light')}${stOwn('ldir', ST_LDIR, 'Your own direction, for example: light from a doorway on the right')}`)}`;
 }
 function stepLook() {
   return `
     <div class="st-row">
       ${stF('Layout', stSelect('layout', ST_OPT.layout) + stOwn('layout', ST_OPT.layout))}
-      ${stF('Space for copy', stSelect('space', ST_OPT.space) + stOwn('space', ST_OPT.space))}
+      ${stF('Space for text', stSelect('space', ST_OPT.space) + stOwn('space', ST_OPT.space))}
     </div>
-    ${stF('Materials', stChips('material', ST_OPT.material, true), 'Optional')}
-    ${stDir() ? `<label class="st-check"><input type="checkbox" id="st-dirpal" ${S.useDirPal ? 'checked' : ''}> Use the palette of “${esc(stDir().t)}” <span class="st-dir__pal">${stDir().pal.map(c => `<i style="background:${c}"></i>`).join('')}</span></label>` : ''}
-    <div class="st-label mt-s">Reference image <span class="st-hint">Optional. We read its colours; it stays in your browser.</span></div>
-    <div class="st-ref">
-      <label class="st-drop" id="st-drop"><input type="file" accept="image/*" id="st-file" hidden>
-        ${stRefImg ? `<img src="${stRefImg}" alt="Reference">` : '<span class="st-drop__t">Drop an image or click</span>'}
-      </label>
-      <div>
-        ${S.palette.length ? `<div class="st-pal">${S.palette.map(c => `<button type="button" class="st-sw" style="background:${c}" data-copy="${c}" title="${c}"></button>`).join('')}</div>` : ''}
-        ${stF('Take from the reference', stChips('refUse', ['composition', 'pose', 'light', 'colour', 'wardrobe'], true))}
-        ${stRefImg || S.palette.length ? '<button type="button" class="btn btn--ghost btn--small mt-s" id="st-ref-clear">Remove</button>' : ''}
-      </div>
-    </div>`;
+    ${stDir() ? `<label class="st-check"><input type="checkbox" id="st-dirpal" ${S.useDirPal ? 'checked' : ''}> Use the “${esc(stDir().t)}” colours <span class="st-dir__pal">${stDir().pal.map(c => `<i style="background:${c}"></i>`).join('')}</span></label>` : ''}
+    ${stMore('look', `More: materials${S.material.length ? ' (' + S.material.length + ')' : ''}, reference image`, `
+      ${stF('Materials', `<div class="st-pcs st-pcs--7 st-pcs--sm">${ST_OPT.material.map(v => { const on = S.material.includes(v); return `<button type="button" class="st-pc ${on ? 'is-on' : ''}" data-k="material" data-v="${esc(v)}" data-multi="1"><span class="st-pc__img"><img src="${GEN('mat-' + slugOf(v))}" alt="" loading="lazy"></span><span class="st-pc__t">${esc(v)}</span></button>`; }).join('')}</div>`)}
+      <div class="st-label mt-s">Reference image <span class="st-hint">We read its colours. It stays in your browser.</span></div>
+      <div class="st-ref">
+        <label class="st-drop" id="st-drop"><input type="file" accept="image/*" id="st-file" hidden>${stRefImg ? `<img src="${stRefImg}" alt="Reference">` : '<span class="st-drop__t">Drop an image or click</span>'}</label>
+        <div>
+          ${S.palette.length ? `<div class="st-pal">${S.palette.map(c => `<button type="button" class="st-sw" style="background:${c}" data-copy="${c}" title="${c}"></button>`).join('')}</div>` : ''}
+          ${stF('Take from it', stChips('refUse', ['composition', 'pose', 'light', 'colour', 'wardrobe'], true))}
+          ${stRefImg || S.palette.length ? '<button type="button" class="btn btn--ghost btn--small mt-s" id="st-ref-clear">Remove</button>' : ''}
+        </div>
+      </div>`)}`;
 }
 function stepFinish() {
+  const on = ST_RULES.filter(([id, , , p]) => S.rules[id] && !(p && !stPeopleOn())).length;
   return `
-    <div class="st-label">Realism rules <span class="st-hint">From the Realism Rules slides. Tap to switch off.</span></div>
-    <div class="st-rules">${ST_RULES.map(([id, name, , p]) => {
-      const off = p && !stPeopleOn(), on = S.rules[id] && !off;
-      return `<button type="button" class="st-rule ${on ? 'is-on' : ''} ${off ? 'is-off' : ''}" data-rule="${id}" ${off ? 'disabled' : ''}>
-        <span class="st-rule__img">${id !== 'real' ? `<img src="${IMG}rule/${id}.jpg" alt="" loading="lazy">` : '<b>Real,<br>not perfect</b>'}</span>
-        <span class="st-rule__t">${name}</span></button>`;
-    }).join('')}</div>
-    <div class="st-row mt-s">
+    <div class="st-row">
       ${stF('Model', stChips('model', ST_OPT.model))}
       ${stF('Size', stChips('res', ST_OPT.res))}
     </div>
     ${stF('Format', stChips('ratio', ST_OPT.ratio))}
-    ${stF('Extra things to avoid', stInput('extraNeg', 'Optional. Plants, landmarks'))}`;
+    ${stMore('rules', `Realism rules: ${on} on`, `
+      <div class="st-rules">${ST_RULES.map(([id, name, , p]) => {
+        const off = p && !stPeopleOn(), isOn = S.rules[id] && !off;
+        return `<button type="button" class="st-rule ${isOn ? 'is-on' : ''} ${off ? 'is-off' : ''}" data-rule="${id}" ${off ? 'disabled' : ''}>
+          <span class="st-rule__img"><img src="${id === 'real' ? GEN('rule-real') : IMG + 'rule/' + id + '.jpg'}" alt="" loading="lazy"></span>
+          <span class="st-rule__t">${name}</span></button>`;
+      }).join('')}</div>
+      ${stF('Extra things to avoid', stInput('extraNeg', 'Plants, landmarks'))}`)}`;
 }
 const ST_STEP_FN = [stepBrief, stepPeople, stepPlace, stepCamera, stepLight, stepLook, stepFinish];
 
@@ -348,13 +360,14 @@ function stRenderRail() {
 function stRenderStep() {
   const i = S.step, [, t, sub] = ST_STEPS[i];
   $('#st-panel').innerHTML = `
-    <div class="st-panel__head"><span class="st-panel__n">Step ${i + 1} of ${ST_STEPS.length}</span><h2 class="st-panel__t">${t}</h2><p class="st-panel__s">${sub}</p></div>
+    <div class="st-panel__head"><span class="st-panel__n">Step ${i + 1} of ${ST_STEPS.length}</span><h2 class="st-panel__t">${sub}</h2></div>
     <div class="st-panel__body">${ST_STEP_FN[i]()}</div>
     <div class="st-panel__nav">
       <button class="btn btn--ghost" data-go-step="${i - 1}" ${i === 0 ? 'disabled' : ''}>Back</button>
       ${i < ST_STEPS.length - 1 ? `<button class="btn" data-go-step="${i + 1}">Next: ${ST_STEPS[i + 1][1]}</button>` : '<button class="btn" data-copyall="1">Copy the prompt</button>'}
     </div>`;
   if (i === 3) stMount3D();
+  if (window.lucide) lucide.createIcons();
 }
 function stMount3D() {
   const el = $('#st3d'); if (!el) return;
@@ -421,7 +434,8 @@ function stChecks() {
 function stBoard() {
   const i = stInd(), cells = [];
   if (i && S.dir > -1 && !S.ownDir) cells.push([`${IMG}ind/${i.id}-${S.dir}.jpg`, i.dirs[S.dir].t]);
-  cells.push([`${IMG}term/${slugOf(S.angle)}.jpg`, S.angle]);
+  const preset = ST_ANGLE.find(a => a[0] === S.angle) || ST_ANGLE.find(a => S.angle.toLowerCase().startsWith(a[0].split(' ')[0].toLowerCase())) || ST_ANGLE[0];
+  cells.push([`${IMG}term/${slugOf(preset[0])}.jpg`, preset[0] === S.angle ? S.angle : 'Your camera']);
   cells.push([`${IMG}term/${slugOf(S.light)}.jpg`, S.light]);
   const ld = ST_LDIR.find(x => x[0] === S.ldir); if (ld) cells.push([`${IMG}term/${ld[2]}.jpg`, S.ldir, ld[3]]);
   return `<div class="st-board">${cells.map(([src, t, flip]) => `<figure><img src="${src}" alt="" loading="lazy"${flip ? ' style="transform:scaleX(-1)"' : ''}><figcaption>${esc(t)}</figcaption></figure>`).join('')}</div>`;
@@ -496,6 +510,8 @@ document.addEventListener('click', e => {
     $('#st-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return;
   }
+  if (t.dataset.ind) { S.ind = t.dataset.ind; S.dir = -1; S.indOpen = false; return stChanged(true); }
+  if (t.dataset.indopen) { S.indOpen = true; return stChanged(true); }
   if (t.dataset.dir !== undefined) { S.dir = S.dir === +t.dataset.dir ? -1 : +t.dataset.dir; return stChanged(true); }
   if (t.dataset.ltab) { S.lightTab = t.dataset.ltab; return stChanged(true); }
   if (t.dataset.rule) { S.rules[t.dataset.rule] = !S.rules[t.dataset.rule]; S.rules[t.dataset.rule + 'Touched'] = true; return stChanged(true); }
@@ -542,3 +558,16 @@ document.addEventListener('change', e => {
   const drop = e.target.closest && e.target.closest('#st-drop'); if (!drop) return;
   e.preventDefault(); if (ev === 'drop') stLoadFile(e.dataTransfer.files[0]);
 }));
+
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!d.dataset || !d.dataset.more) return;
+  S.open = S.open || {}; S.open[d.dataset.more] = d.open; stSave();
+}, true);
+document.addEventListener('st3d-camera', e => {
+  S.angle = e.detail.angle; S.shot = e.detail.shot;
+  stSave(); stRenderOut();
+  $$('#st-panel [data-k="angle"], #st-panel [data-k="shot"]').forEach(b => b.classList.toggle('is-on', b.dataset.v === S[b.dataset.k]));
+  const own = $('#st-panel [data-own="angle"]'); if (own) own.value = S.angle;
+  const w = $('#st-panel [data-own="angle"]') && $('#st-panel [data-own="angle"]').previousElementSibling;
+  toast('Camera moved', S.angle);
+});
