@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Osolutions — Learning Path</title>
-<meta name="description" content="Enhance &amp; Process — the 180 day development plan for the Osolutions design and motion teams.">
+<title>Osolutions Learning Portal</title>
+<meta name="description" content="The Osolutions learning portal: learning paths, a video library, a prompt studio and the AI workflow for the design and motion teams.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -20,14 +20,17 @@
 
 <header class="topbar">
   <div class="topbar__in">
-    <a class="brand" href="#team">
+    <a class="brand" href="#home">
       <img src="assets/img/osolutions-logo.svg" alt="Osolutions">
       <span class="brand__sep"></span>
-      <span class="brand__tag">Learning Path</span>
+      <span class="brand__tag">Learning Portal</span>
     </a>
     <nav class="nav">
-      <button data-go="team">Team</button>
+      <button data-go="home">Home</button>
+      <button data-go="team">Learning Paths</button>
       <button data-go="library">Library</button>
+      <button data-go="studio">Prompt Studio</button>
+      <button data-go="workflow">AI Workflow</button>
       <button data-go="resources">Resources</button>
     </nav>
     <div class="hud" id="hud"></div>
@@ -35,7 +38,53 @@
 </header>
 
 <!-- ============ TEAM ============ -->
-<section class="view is-active" id="view-team">
+<!-- ============ HOME ============ -->
+<section class="view is-active" id="view-home">
+  <div class="wrap">
+    <div class="ph-hero">
+      <div class="ph-hero__text">
+        <p class="eyebrow">Osolutions · Learning Portal</p>
+        <h1 class="ph-title">Learn the craft.<br>Make it real.<br><span>Keep the standard.</span></h1>
+        <p class="lede mt-s">One place for the design and motion teams: a learning path for each person, a free video library, a prompt studio built on our realism rules, and the AI workflow we run every day.</p>
+        <div class="ph-cta">
+          <a class="btn" href="#team">Open the learning paths</a>
+          <a class="btn btn--ghost" href="#studio">Build a prompt</a>
+        </div>
+      </div>
+      <div class="ph-index" aria-label="The portal in numbers">
+        <div class="ph-index__top"><span>Index</span><span id="ph-date"></span></div>
+        <div class="ph-num"><b id="ph-people">8</b><span>learning paths</span></div>
+        <div class="ph-num"><b id="ph-videos">0</b><span>free videos in the library</span></div>
+        <div class="ph-num"><b>28</b><span>industries with art directions</span></div>
+        <div class="ph-num"><b id="ph-lessons">0</b><span>workflow lessons</span></div>
+      </div>
+    </div>
+
+    <div class="sec-head mt-xl"><div><h2 class="h-l">The rooms</h2><p class="lede small mt-s">Five parts. Start anywhere.</p></div></div>
+    <div class="ph-rooms">
+      <a class="ph-room" href="#team" style="--rc:var(--orange)"><span class="ph-room__n">01</span><h3>Learning Paths</h3><p>Each person's six month path, stage by stage, with progress saved in your browser.</p><span class="ph-room__go">Open →</span></a>
+      <a class="ph-room" href="#library" style="--rc:var(--teal)"><span class="ph-room__n">02</span><h3>Library</h3><p>Two questions, then a plan. Every software, every level, tips and tricks, Arabic and English.</p><span class="ph-room__go">Open →</span></a>
+      <a class="ph-room ph-room--feature" href="#studio" style="--rc:var(--orange)"><span class="ph-room__n">03</span><span class="ph-room__new">New</span><h3>Prompt Studio</h3><p>Answer questions about the industry, people, place, camera and light. Get a real prompt, ready for Magnific.</p><span class="ph-room__go">Build a prompt →</span></a>
+      <a class="ph-room" href="#workflow" style="--rc:var(--violet)"><span class="ph-room__n">04</span><span class="ph-room__new">New</span><h3>AI Workflow</h3><p>Set up Claude and Magnific, learn the Space, and write prompts that look like photographs.</p><span class="ph-room__go">Start the course →</span></a>
+      <a class="ph-room" href="#resources" style="--rc:var(--green)"><span class="ph-room__n">05</span><h3>Resources</h3><p>The external sources behind the plan, in one list.</p><span class="ph-room__go">Open →</span></a>
+    </div>
+
+    <div class="ph-steps mt-xl">
+      <div class="ph-step"><b>1</b><div><h3>Follow your path</h3><p>Finish a stage to open the next one.</p></div></div>
+      <div class="ph-step"><b>2</b><div><h3>Build the prompt</h3><p>Brief first, rules after, negatives last.</p></div></div>
+      <div class="ph-step"><b>3</b><div><h3>Run it the cheap way</h3><p>Test one. Check it. Fix small. Then run.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STUDIO ============ -->
+<section class="view" id="view-studio"></section>
+
+<!-- ============ WORKFLOW ============ -->
+<section class="view" id="view-workflow"></section>
+
+<!-- ============ TEAM ============ -->
+<section class="view" id="view-team">
   <div class="wrap">
 
     <div class="intro">
@@ -47,8 +96,8 @@
           a free learning path to reach their next level. The plan runs for six months, all in video lessons. <b>Every track is capped at 6 months.</b>
         </p>
         <div class="teamtags">
-          <span class="teamtag" style="--c:var(--teal)"><i></i>Motion Team — video, animation &amp; AI</span>
-          <span class="teamtag" style="--c:var(--orange)"><i></i>Design Team — graphic, branding &amp; AI</span>
+          <span class="teamtag" style="--c:var(--teal)"><i></i>Motion Team: video, animation &amp; AI</span>
+          <span class="teamtag" style="--c:var(--orange)"><i></i>Design Team: graphic, branding &amp; AI</span>
         </div>
       </div>
 
@@ -118,11 +167,11 @@
       <h2 class="h-s">To confirm with the Team Lead</h2>
       <p class="lede small mt-s">Four items the plan still needs. Each has a proposal ready.</p>
       <ul class="moves mt-s">
-        <li>Shimaa&rsquo;s three month plan is drafted here and marked <b>Draft</b> — ready for sign-off.</li>
+        <li>Shimaa&rsquo;s three month plan is drafted here and marked <b>Draft</b>: ready for sign-off.</li>
         <li>Baseline skill levels for Islam, Yomna, Asmaa and Abdelrahman, so their progress is measured on the same scale.</li>
         <li>Colour theory is one of the three learning tracks; CORE-06 was written to give it real material.</li>
         <li>The Motion Team now has its own technical run, KIN-03 through KIN-10.</li>
-        <li>Yomna has no specialisation assigned yet — the only person without one.</li>
+        <li>Yomna has no specialisation assigned yet: the only person without one.</li>
         <li>Design Team paths were rebuilt with free branding, art direction and AI courses. Asmaa's title is still Intern in the plan; her path is set as a strong mid-level push, so confirm the title.</li>
         <li>Abdelrahman follows Shimaa's road; his own history and skill levels still need adding.</li>
       </ul>
@@ -137,14 +186,20 @@
   <div class="wrap foot__in">
     <div>
       <img src="assets/img/osolutions-logo.svg" alt="Osolutions">
-      <p>Learning Path — 180 day development plan. Internal use only.</p>
+      <p>Learning Portal for the design and motion teams. Internal use only.</p>
     </div>
-    <p>Built from &ldquo;Enhance &amp; Process&rdquo;<br>&copy; <span id="year"></span> Osolutions</p>
+    <nav class="foot__nav">
+      <a href="#team">Learning Paths</a><a href="#library">Library</a><a href="#studio">Prompt Studio</a><a href="#workflow">AI Workflow</a><a href="#resources">Resources</a>
+    </nav>
+    <p class="foot__right">&copy; <span id="year"></span> Osolutions<br><a class="foot__by" href="https://mohamedtarekk.com/" target="_blank" rel="noopener">Powered by <b>Mohamed Tarek</b></a></p>
   </div>
 </footer>
 
 <script src="assets/js/data.js"></script>
 <script src="assets/js/app.js"></script>
 <script src="assets/js/library.js"></script>
+<script src="assets/js/studio-data.js"></script>
+<script src="assets/js/studio.js"></script>
+<script src="assets/js/workflow.js"></script>
 </body>
 </html>

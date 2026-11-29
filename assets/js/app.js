@@ -549,17 +549,20 @@ function updateHUD() {
 /* ============================================================
    ROUTER
    ============================================================ */
-const VIEWS = ['team', 'person', 'library', 'resources'];
+const VIEWS = ['home', 'team', 'person', 'library', 'studio', 'workflow', 'resources'];
 
 function route() {
-  const [name, arg] = (location.hash.replace('#', '') || 'team').split('/');
-  const view = VIEWS.includes(name) ? name : 'team';
+  const [name, arg] = (location.hash.replace('#', '') || 'home').split('/');
+  const view = VIEWS.includes(name) ? name : 'home';
 
   $$('.view').forEach(v => v.classList.remove('is-active'));
   $('#view-' + view).classList.add('is-active');
   $$('.nav button').forEach(b =>
     b.classList.toggle('is-on', b.dataset.go === view || (view === 'person' && b.dataset.go === 'team')));
 
+  if (view === 'home') renderHome();
+  if (view === 'studio') renderStudio();
+  if (view === 'workflow') renderWorkflow();
   if (view === 'team') renderTeam();
   if (view === 'person') renderPerson(arg);
   if (view === 'library') renderLibrary();
@@ -567,6 +570,13 @@ function route() {
 
   if (view !== 'person') window.scrollTo(0, 0);
   updateHUD();
+}
+
+function renderHome() {
+  $('#ph-people').textContent = HEROES.length;
+  $('#ph-videos').textContent = libAllVideos().length;
+  $('#ph-lessons').textContent = WF.reduce((s, m) => s + m.lessons.length, 0);
+  $('#ph-date').textContent = new Date().toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 }
 
 /* ---------- init ---------- */
