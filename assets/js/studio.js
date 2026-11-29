@@ -1,33 +1,100 @@
 /* ============================================================
    PROMPT STUDIO
-   Builds an image prompt from questions, in the order from the
-   Realism Rules: the shot, camera, light, look, rules, negatives.
-   Industries and art directions come from the Prompt Atlas deck.
+   One step at a time. The prompt follows the Realism Rules order:
+   the shot, camera, light, look, rules, negatives.
+   Industries, directions and example photos come from the Prompt Atlas deck.
    ============================================================ */
-const ST_KEY = 'osol-studio-v1';
+const ST_KEY = 'osol-studio-v2';
+const IMG = 'assets/img/studio/';
+const slugOf = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+/* ---------- options with "when to use" ---------- */
+const ST_ANGLE = [
+  ['eye level', 'Honest and neutral. The safe choice for people and daily life.'],
+  ['low angle', 'Makes the subject strong and big. Leaders, buildings, power products.'],
+  ['high angle', 'Makes the subject small, calm or sweet. Kids, cosy scenes.'],
+  ['top-down flat lay', 'Straight down. Food, desks, products, plans.'],
+  ['over the shoulder', 'Puts the viewer in the scene. Talks, meetings, screens.'],
+  ['Dutch angle', 'Tilted, full of tension. Use rarely: sport, events, streetwear.']
+];
+const ST_SHOT = [
+  ['extreme close-up', 'One detail: eyes, texture, a stitch.'],
+  ['close-up', 'Face or product. Emotion and detail.'],
+  ['medium close-up', 'Chest up. The best default for people.'],
+  ['medium shot', 'Waist up. Hands at work.'],
+  ['full body', 'The whole person. Fashion, posture.'],
+  ['wide shot', 'Person in the place. Tells the location.'],
+  ['aerial view', 'From high above. Scale, city, real estate.']
+];
+const ST_LENS = [
+  ['24mm wide', 'Rooms, architecture, groups. Bends faces up close.'],
+  ['35mm documentary', 'Real life. Person and place together.'],
+  ['50mm natural', 'Closest to the human eye. Safe default.'],
+  ['85mm portrait', 'Flattering faces, soft background.'],
+  ['100mm macro', 'Tiny details: jewellery, skincare, food.'],
+  ['anamorphic', 'Wide cinema frame. Film look.']
+];
+const ST_FOCUS = [
+  ['shallow depth of field, f/1.8', 'Subject sharp, background melts. Portraits.'],
+  ['soft background, f/2.8', 'People in a place you can still read.'],
+  ['f/4', 'A little background detail. Small groups.'],
+  ['deep focus, f/8', 'Everything sharp. Architecture, products, flat lays.'],
+  ['tilt-shift', 'Miniature look. Cities from above.']
+];
+const ST_LOOK = [
+  ['full-frame digital, true colour', 'Clean and real. The default.'],
+  ['35mm film grain', 'Warm, nostalgic, human.'],
+  ['medium format', 'Rich detail. Premium and fashion.'],
+  ['phone camera, candid', 'Social, UGC, behind the scenes.'],
+  ['cinema camera, daylight', 'Film still. Stories and campaigns.'],
+  ['matte black and white', 'Timeless, serious, editorial.']
+];
+const ST_LIGHT = {
+  Natural: [
+    ['window light', 'Soft and directional. The default for real people indoors.'],
+    ['overcast soft light', 'No harsh shadows. Skin and products.'],
+    ['hard noon sun', 'Strong shadows. Bold fashion, summer.'],
+    ['dappled shade', 'Light through leaves. Relaxed outdoor life.'],
+    ['golden hour', 'Warm and romantic. Lifestyle, travel. Breaks the realism light rule.'],
+    ['blue hour', 'Cool and calm after sunset. Architecture, city.']
+  ],
+  Studio: [
+    ['softbox', 'Clean and even. Products, portraits.'],
+    ['rim light', 'Outlines the subject. Tech, sport, dark sets.'],
+    ['butterfly light', 'Beauty and glamour faces.'],
+    ['Rembrandt light', 'Drama and character portraits.'],
+    ['clamshell', 'Smooth beauty light. Skincare.'],
+    ['gobo shadows', 'Patterned shadows. Editorial mood.']
+  ],
+  Mood: [
+    ['low key', 'Dark and premium. Fragrance, cars.'],
+    ['high key', 'Bright and clean. Health, kids, beauty.'],
+    ['practical lamps', 'Lamps in the shot. Homes, hotels at night.'],
+    ['candlelit', 'Intimate and warm. Dining, Ramadan.'],
+    ['neon spill', 'Urban night. Streetwear, nightlife.'],
+    ['moonlight', 'Cold night. Mystery.']
+  ]
+};
+const ST_LDIR = [
+  ['side lit from left', 'Shape and texture. The realism default.', 'side-lit-from-left'],
+  ['side lit from right', 'Same shape, mirrored.', 'side-lit-from-left', true],
+  ['front soft light', 'Flat and friendly. Beauty, catalogue.', 'softbox'],
+  ['backlit', 'Glow and silhouette. Hair, steam, drinks.', 'backlit'],
+  ['top light', 'Hard drama from above.', 'top-light'],
+  ['hard flash', 'Raw party and street look.', 'hard-flash'],
+  ['long soft shadow', 'Calm late light, graphic shadow.', 'long-soft-shadow']
+];
 const ST_OPT = {
   people: [['none', 'No people'], ['one', 'One person'], ['two', 'Two people'], ['group', 'Small group']],
   gender: [['man', 'Man'], ['woman', 'Woman'], ['mixed', 'Man and woman']],
-  age: [['child', 'Child 6 to 10'], ['teen', 'Teenager'], ['20s', '20s'], ['30s', '30s'], ['40s', '40s'], ['50s', '50s'], ['60s', '60 or older']],
+  age: [['child', 'Child'], ['teen', 'Teen'], ['20s', '20s'], ['30s', '30s'], ['40s', '40s'], ['50s', '50s'], ['60s', '60+']],
   culture: ['Saudi', 'Emirati', 'Kuwaiti', 'Qatari', 'Bahraini', 'Omani', 'Egyptian', 'Levantine', 'Moroccan', 'South Asian', 'East Asian', 'European', 'African', 'Latin American'],
-  place: ['home living room', 'home kitchen', 'office', 'meeting room', 'clinic', 'hospital corridor', 'classroom', 'café', 'restaurant', 'shop', 'mall', 'street', 'rooftop', 'desert', 'beach', 'car interior', 'construction site', 'warehouse', 'factory floor', 'hotel lobby', 'hotel room', 'plain studio backdrop'],
+  place: ['office', 'meeting room', 'home living room', 'home kitchen', 'clinic', 'hospital corridor', 'classroom', 'café', 'restaurant', 'shop', 'mall', 'street', 'rooftop', 'desert', 'beach', 'car interior', 'construction site', 'warehouse', 'factory floor', 'hotel lobby', 'hotel room', 'plain studio backdrop'],
   time: ['early morning', 'morning', 'midday', 'afternoon', 'golden hour', 'blue hour', 'night'],
-  shot: ['extreme close-up', 'close-up', 'medium close-up', 'medium shot', 'full body', 'wide shot', 'aerial view'],
-  lens: ['24mm wide', '35mm documentary', '50mm natural', '85mm portrait', '100mm macro', 'anamorphic'],
-  focus: ['shallow depth of field, f/1.8', 'soft background, f/2.8', 'f/4', 'deep focus, f/8', 'tilt-shift'],
-  angle: ['eye level', 'low angle', 'high angle', 'top-down flat lay', 'over the shoulder', 'Dutch angle'],
-  look: ['full-frame digital, true colour', '35mm film grain', 'medium format', 'phone camera, candid', 'cinema camera, daylight', 'matte black and white'],
-  light: {
-    Natural: ['window light', 'overcast soft light', 'hard noon sun', 'dappled shade', 'golden hour', 'blue hour'],
-    Studio: ['softbox', 'rim light', 'butterfly light', 'Rembrandt light', 'clamshell', 'gobo shadows'],
-    Mood: ['low key', 'high key', 'practical lamps', 'candlelit', 'neon spill', 'moonlight']
-  },
-  ldir: ['side lit from left', 'side lit from right', 'front soft light', 'backlit', 'top light', 'hard flash', 'long soft shadow'],
-  layout: ['centred hero', 'rule of thirds', 'strong diagonal', 'symmetry', 'frame within a frame', 'small human for scale', 'hero product'],
+  layout: ['rule of thirds', 'centred hero', 'strong diagonal', 'symmetry', 'frame within a frame', 'small human for scale', 'hero product'],
   space: ['no text in image', 'clean top third', 'empty left half', 'empty right half', 'plain wall behind subject'],
   material: ['travertine', 'brushed brass', 'matte ceramic', 'frosted glass', 'linen', 'raw concrete', 'walnut'],
-  ratio: [['4:5', '4:5 post'], ['9:16', '9:16 story, reel, ad'], ['1:1', '1:1'], ['16:9', '16:9'], ['4:3', '4:3']],
+  ratio: [['4:5', '4:5 post'], ['9:16', '9:16 story'], ['1:1', '1:1'], ['16:9', '16:9'], ['4:3', '4:3']],
   res: [['1K', '1K test'], ['2K', '2K final']],
   model: [['nano', 'Nano Banana 2.1'], ['gpt', 'GPT 2.6']]
 };
@@ -77,151 +144,222 @@ const ST_RULES = [
 ];
 const ST_BANNED = ['perfect', 'flawless', 'beautiful', 'stunning', 'gorgeous', 'smooth skin', 'ultra-detailed', 'ultra detailed', '8k', 'masterpiece', 'hyperrealistic', 'hyper-realistic'];
 const ST_DEFAULT = {
-  ind: '', dir: -1, subject: '', people: 'one', gender: 'man', age: '40s', culture: 'Saudi', clothing: '', action: '',
+  step: 0, ind: '', dir: -1, subject: '', people: 'one', gender: 'man', age: '40s', culture: 'Saudi', clothing: '', action: '',
   country: 'Saudi Arabia', city: 'Riyadh', cityOther: '', place: 'office', placeNote: '', time: 'morning',
   shot: 'medium close-up', lens: '50mm natural', focus: 'soft background, f/2.8', angle: 'eye level', look: 'full-frame digital, true colour',
-  light: 'window light', ldir: 'side lit from left', layout: 'rule of thirds', space: 'no text in image', material: [],
-  useDirPal: true, palette: [], refOn: false, refUse: [], extraNeg: '', model: 'nano', ratio: '4:5', res: '2K',
+  light: 'window light', lightTab: 'Natural', ldir: 'side lit from left', layout: 'rule of thirds', space: 'no text in image', material: [],
+  useDirPal: true, palette: [], refUse: [], extraNeg: '', model: 'nano', ratio: '4:5', res: '2K',
   rules: Object.fromEntries(ST_RULES.map(r => [r[0], r[0] !== 'writing' && r[0] !== 'eyes']))
 };
-let S = (() => { try { return Object.assign({}, ST_DEFAULT, JSON.parse(localStorage.getItem(ST_KEY)) || {}); } catch (e) { return { ...ST_DEFAULT }; } })();
+let S = (() => { try { return Object.assign(JSON.parse(JSON.stringify(ST_DEFAULT)), JSON.parse(localStorage.getItem(ST_KEY)) || {}); } catch (e) { return JSON.parse(JSON.stringify(ST_DEFAULT)); } })();
 let stRefImg = '';
 function stSave() { try { localStorage.setItem(ST_KEY, JSON.stringify(S)); } catch (e) {} }
+window.stState = () => S;
 
-/* ---------- small builders ---------- */
+const ST_STEPS = [
+  ['brief', 'Brief', 'Industry and art direction'],
+  ['people', 'People', 'Who is in the shot'],
+  ['place', 'Place', 'Where it happens'],
+  ['camera', 'Camera', 'Angle, shot, lens'],
+  ['light', 'Light', 'Source and direction'],
+  ['look', 'Look', 'Layout, colour, reference'],
+  ['finish', 'Finish', 'Rules and output']
+];
+
+/* ---------- helpers ---------- */
 const stOpt = o => Array.isArray(o) ? o : [o, o];
-function stChips(key, list, opts = {}) {
-  return `<div class="st-chips${opts.wrap ? ' st-chips--wrap' : ''}">${list.map(o => {
+function stChips(key, list, multi) {
+  return `<div class="st-chips">${list.map(o => {
     const [v, l] = stOpt(o);
-    const on = opts.multi ? (S[key] || []).includes(v) : S[key] === v;
-    return `<button type="button" class="st-chip ${on ? 'is-on' : ''}" data-k="${key}" data-v="${esc(v)}"${opts.multi ? ' data-multi="1"' : ''} aria-pressed="${on}">${esc(l)}</button>`;
+    const on = multi ? (S[key] || []).includes(v) : S[key] === v;
+    return `<button type="button" class="st-chip ${on ? 'is-on' : ''}" data-k="${key}" data-v="${esc(v)}"${multi ? ' data-multi="1"' : ''} aria-pressed="${on}">${esc(l)}</button>`;
   }).join('')}</div>`;
 }
-const stField = (label, inner, hint) => `<div class="st-field"><div class="st-label">${label}${hint ? `<span class="st-hint">${hint}</span>` : ''}</div>${inner}</div>`;
+function stSelect(key, list) {
+  return `<select class="st-in st-sel" data-sel="${key}">${list.map(o => { const [v, l] = stOpt(o); return `<option value="${esc(v)}" ${S[key] === v ? 'selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
+}
+const stF = (label, inner, hint) => `<div class="st-f"><div class="st-label">${label}${hint ? ` <span class="st-hint">${hint}</span>` : ''}</div>${inner}</div>`;
 const stInput = (key, ph) => `<input class="st-in" data-in="${key}" value="${esc(S[key] || '')}" placeholder="${esc(ph)}" autocomplete="off">`;
-const stStep = (n, title, sub, body, id) => `<section class="st-step" id="${id || ''}"><div class="st-step__n">${n}</div><div class="st-step__b"><h3 class="st-step__t">${title}</h3>${sub ? `<p class="st-step__s">${sub}</p>` : ''}${body}</div></section>`;
-
+function stPhoto(key, v, title, tip, img, flip) {
+  const on = S[key] === v;
+  return `<button type="button" class="st-pc ${on ? 'is-on' : ''}" data-k="${key}" data-v="${esc(v)}" aria-pressed="${on}">
+    <span class="st-pc__img">${img ? `<img src="${img}" alt="" loading="lazy"${flip ? ' style="transform:scaleX(-1)"' : ''}>` : ''}</span>
+    <span class="st-pc__t">${esc(title)}</span>${tip ? `<span class="st-pc__tip">${esc(tip)}</span>` : ''}</button>`;
+}
+/* a free-text box under a set of choices: typing overrides the choice */
+function stOwn(key, list, ph) {
+  const vals = list.map(x => Array.isArray(x) ? x[0] : x);
+  const v = vals.includes(S[key]) ? '' : (S[key] || '');
+  return `<input class="st-in st-own" data-own="${key}" value="${esc(v)}" placeholder="${esc(ph || 'Or write your own')}" autocomplete="off">`;
+}
+function stTipRow(key, list) {
+  const it = list.find(x => x[0] === S[key]);
+  return it ? `<p class="st-when"><b>When to use</b> ${esc(it[1])}</p>` : '';
+}
 function stInd() { return STUDIO_IND.find(i => i.id === S.ind); }
 function stDir() { const i = stInd(); return i && S.dir > -1 ? i.dirs[S.dir] : null; }
 function stPeopleOn() { return S.people !== 'none'; }
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
-/* ---------- the form ---------- */
-function stIndustryHTML() {
-  const groups = [...new Set(STUDIO_IND.map(i => i.g))];
-  return groups.map(g => `<div class="st-group"><div class="st-group__t">${esc(g)}</div><div class="st-chips st-chips--wrap">${STUDIO_IND.filter(i => i.g === g).map(i =>
-    `<button type="button" class="st-chip ${S.ind === i.id ? 'is-on' : ''}" data-ind="${i.id}">${esc(i.n)}</button>`).join('')}</div></div>`).join('');
-}
-function stDirHTML() {
+/* ---------- steps ---------- */
+function stepBrief() {
   const i = stInd();
-  if (!i) return '<p class="st-empty">Pick an industry first. Each one has three art directions from the Prompt Atlas.</p>';
-  return `<div class="st-dirs">${i.dirs.map((d, n) => `
-    <button type="button" class="st-dir ${S.dir === n ? 'is-on' : ''}" data-dir="${n}">
-      <span class="st-dir__pal">${d.pal.map(c => `<i style="background:${c}"></i>`).join('')}</span>
-      <span class="st-dir__t">${esc(d.t)}</span>
-      <span class="st-dir__k">${esc(d.k)}</span>
-    </button>`).join('')}
-    <button type="button" class="st-dir st-dir--own ${S.dir === -1 ? 'is-on' : ''}" data-dir="-1"><span class="st-dir__t">My own direction</span><span class="st-dir__k">Use only the answers below</span></button>
-  </div>
-  <div class="st-tags"><span class="st-label">Industry tags</span>${i.tags.map(t => `<button type="button" class="st-tag" data-copy="${esc(t)}" title="Copy">${esc(t)}</button>`).join('')}</div>`;
+  const groups = [...new Set(STUDIO_IND.map(x => x.g))];
+  return `
+    ${stF('Industry', `<select class="st-in st-sel st-sel--big" data-sel="ind"><option value="">Choose the client's industry</option>${groups.map(g => `<optgroup label="${esc(g)}">${STUDIO_IND.filter(x => x.g === g).map(x => `<option value="${x.id}" ${S.ind === x.id ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</optgroup>`).join('')}</select>`)}
+    ${i ? `
+      <div class="st-label mt-s">Art direction <span class="st-hint">Pick one of three, or write your own below.</span></div>
+      <div class="st-dirs">${i.dirs.map((d, n) => {
+        const ad = ST_AD[i.id + '-' + n] || [d.k, '', ''];
+        return `
+        <button type="button" class="st-dir ${S.dir === n && !S.ownDir ? 'is-on' : ''}" data-dir="${n}">
+          <span class="st-dir__img"><img src="${IMG}ind/${i.id}-${n}.jpg" alt="" loading="lazy"><span class="st-dir__pal">${d.pal.map(c => `<i style="background:${c}"></i>`).join('')}</span></span>
+          <span class="st-dir__b">
+            <span class="st-dir__t">${esc(d.t)}</span>
+            <span class="st-dir__idea">${esc(ad[0])}</span>
+            ${ad[1] ? `<span class="st-dir__mood">${ad[1].split(', ').map(m => `<i>${esc(m)}</i>`).join('')}</span>` : ''}
+            ${ad[2] ? `<span class="st-dir__shoot"><b>Shoot</b> ${esc(ad[2])}</span>` : ''}
+          </span>
+        </button>`; }).join('')}</div>
+      <input class="st-in st-own" data-in="ownDir" value="${esc(S.ownDir || '')}" placeholder="Or write your own art direction: the idea, the mood, how to shoot it" autocomplete="off">
+      <div class="st-tags"><span class="st-label">Tags</span>${i.tags.map(t => `<button type="button" class="st-tag" data-copy="${esc(t)}" title="Copy">${esc(t)}</button>`).join('')}</div>
+      <p class="st-when"><b>Avoid</b> ${esc(i.neg)}</p>` : `
+      <p class="st-empty">Pick an industry to see its three art directions with example photos.</p>
+      <input class="st-in st-own" data-in="ownDir" value="${esc(S.ownDir || '')}" placeholder="Or skip and write your own art direction" autocomplete="off">`}`;
 }
-function stPeopleHTML() {
-  if (!stPeopleOn()) return stField('What is in the shot', stInput('subject', 'For example: a perfume bottle on a stone ledge'));
+function stepPeople() {
   const sugg = stClothes(S.culture, S.gender === 'mixed' ? 'man' : S.gender, S.age);
-  return [
-    stField('Gender', stChips('gender', S.people === 'one' ? ST_OPT.gender.slice(0, 2) : ST_OPT.gender)),
-    stField('Age', stChips('age', ST_OPT.age, { wrap: true })),
-    stField('Culture', stChips('culture', ST_OPT.culture, { wrap: true })),
-    stField('Clothing', stInput('clothing', sugg), 'Leave empty to use the suggestion'),
-    stField('What are they doing', stInput('action', 'For example: talking to a client across a desk')),
-    stField('Anything else in the shot', stInput('subject', 'Optional. For example: a laptop turned away, a coffee cup'))
-  ].join('');
+  return `
+    ${stF('How many people', stChips('people', ST_OPT.people))}
+    ${stPeopleOn() ? `
+      <div class="st-row">
+        ${stF('Gender', stChips('gender', S.people === 'one' ? ST_OPT.gender.slice(0, 2) : ST_OPT.gender))}
+        ${stF('Culture', stSelect('culture', ST_OPT.culture) + stOwn('culture', ST_OPT.culture, 'Or type a culture'))}
+      </div>
+      ${stF('Age', stChips('age', ST_OPT.age))}
+      ${stF('Doing what', stInput('action', 'For example: talking to a client across a desk'))}
+      ${stF('Clothing', stInput('clothing', sugg), 'Empty uses the suggestion')}
+      ${stF('Also in the shot', stInput('subject', 'Optional. A laptop turned away, a coffee cup'))}` :
+      stF('What is in the shot', stInput('subject', 'For example: a perfume bottle on a stone ledge'))}
+    <p class="st-when"><b>Tip</b> One person is the safest start. Groups break more often.</p>`;
 }
-function stCityHTML() {
+function stepPlace() {
   const cities = ST_COUNTRY[S.country] || [];
-  return cities.length
-    ? stChips('city', ['Any city', ...cities], { wrap: true })
-    : stInput('cityOther', 'Type the city and country');
-}
-function stLightHTML() {
-  return Object.entries(ST_OPT.light).map(([g, l]) => `<div class="st-group"><div class="st-group__t">${g}</div>${stChips('light', l, { wrap: true })}</div>`).join('');
-}
-function stRulesHTML() {
-  return `<div class="st-rules">${ST_RULES.map(([id, name, , people]) => {
-    const off = people && !stPeopleOn();
-    return `<label class="st-rule ${off ? 'is-off' : ''}"><input type="checkbox" data-rule="${id}" ${S.rules[id] && !off ? 'checked' : ''} ${off ? 'disabled' : ''}><span>${name}</span></label>`;
-  }).join('')}</div>`;
-}
-function stRefHTML() {
-  return `<div class="st-ref">
-    <label class="st-drop" id="st-drop">
-      <input type="file" accept="image/*" id="st-file" hidden>
-      ${stRefImg ? `<img src="${stRefImg}" alt="Reference">` : '<span class="st-drop__t">Drop a reference image here, or click to choose one</span><span class="st-drop__s">It stays in your browser. We read its colours.</span>'}
-    </label>
-    <div class="st-ref__side">
-      ${S.palette.length ? `<div class="st-label">Colours from the reference</div><div class="st-pal">${S.palette.map(c => `<button type="button" class="st-sw" style="background:${c}" data-copy="${c}" title="${c}"></button>`).join('')}</div>` : ''}
-      ${stField('Match from the reference', stChips('refUse', ['composition', 'pose', 'light', 'colour', 'wardrobe'], { multi: true, wrap: true }))}
-      ${stRefImg || S.palette.length ? '<button type="button" class="btn btn--ghost btn--small" id="st-ref-clear">Remove reference</button>' : ''}
+  return `
+    <div class="st-row">
+      ${stF('Country', stSelect('country', Object.keys(ST_COUNTRY)))}
+      ${stF('City', cities.length ? stSelect('city', ['Any city', ...cities]) : stInput('cityOther', 'City and country'))}
     </div>
-  </div>`;
+    ${stF('Setting', stChips('place', ST_OPT.place) + stOwn('place', ST_OPT.place, 'Or describe your own place'))}
+    ${stF('Time of day', stChips('time', ST_OPT.time) + stOwn('time', ST_OPT.time, 'Or type a time'))}
+    ${stF('Place details', stInput('placeNote', 'Optional. A large window, a wooden desk'))}`;
 }
-
-function renderStudio() {
-  const v = $('#view-studio');
-  v.innerHTML = `
-  <div class="wrap">
-    <div class="st-hero">
+function stepCamera() {
+  const si = ST_SHOT.findIndex(x => x[0] === S.shot), fi = ST_FOCUS.findIndex(x => x[0] === S.focus);
+  return `
+    <div class="st3d-wrap">
+      <div class="st3d" id="st3d"></div>
+      <div class="st3d-vf"><span>What the camera sees</span></div>
+      <div class="st3d-hud"><b>${esc(S.angle)}</b> · ${esc(S.shot)} · ${esc(S.lens)}</div>
+      <div class="st3d-hint">Drag to look around</div>
+    </div>
+    ${stF('Angle', `<div class="st-pcs st-pcs--6">${ST_ANGLE.map(([v, t]) => stPhoto('angle', v, v, '', `${IMG}term/${slugOf(v)}.jpg`)).join('')}</div>${stTipRow('angle', ST_ANGLE)}${stOwn('angle', ST_ANGLE, 'Or write your own angle')}`)}
+    <div class="st-row">
+      ${stF('Shot size', `<input type="range" class="st-range" min="0" max="${ST_SHOT.length - 1}" value="${si}" data-range="shot"><div class="st-range__l"><span>Detail</span><b>${esc(S.shot)}</b><span>Far</span></div>${stTipRow('shot', ST_SHOT)}${stOwn('shot', ST_SHOT, 'Or your own framing')}`)}
+      ${stF('Focus', `<input type="range" class="st-range" min="0" max="${ST_FOCUS.length - 1}" value="${fi}" data-range="focus"><div class="st-range__l"><span>Soft</span><b>${esc(S.focus)}</b><span>Sharp</span></div>${stTipRow('focus', ST_FOCUS)}`)}
+    </div>
+    ${stF('Lens', stChips('lens', ST_LENS.map(x => x[0])) + stTipRow('lens', ST_LENS) + stOwn('lens', ST_LENS, 'Or your own lens'))}
+    ${stF('Camera look', stChips('look', ST_LOOK.map(x => x[0])) + stTipRow('look', ST_LOOK) + stOwn('look', ST_LOOK, 'Or your own camera or film look'))}`;
+}
+function stepLight() {
+  const tab = S.lightTab || 'Natural';
+  return `
+    <div class="st-tabs">${Object.keys(ST_LIGHT).map(t => `<button type="button" class="st-tab ${tab === t ? 'is-on' : ''}" data-ltab="${t}">${t}</button>`).join('')}</div>
+    <div class="st-pcs st-pcs--3">${ST_LIGHT[tab].map(([v, tip]) => stPhoto('light', v, v, tip, `${IMG}term/${slugOf(v)}.jpg`)).join('')}</div>
+    ${stOwn('light', Object.values(ST_LIGHT).flat(), 'Or describe your own light')}
+    ${stF('Where the light comes from', `<div class="st-pcs st-pcs--4">${ST_LDIR.map(([v, tip, img, flip]) => stPhoto('ldir', v, v, tip, `${IMG}term/${img}.jpg`, flip)).join('')}</div>${stOwn('ldir', ST_LDIR, 'Or your own direction, for example: light from a doorway on the right')}`)}
+    <p class="st-when"><b>Tip</b> Always say where the light comes from. It is the fastest way to stop an image looking generated.</p>`;
+}
+function stepLook() {
+  return `
+    <div class="st-row">
+      ${stF('Layout', stSelect('layout', ST_OPT.layout) + stOwn('layout', ST_OPT.layout))}
+      ${stF('Space for copy', stSelect('space', ST_OPT.space) + stOwn('space', ST_OPT.space))}
+    </div>
+    ${stF('Materials', stChips('material', ST_OPT.material, true), 'Optional')}
+    ${stDir() ? `<label class="st-check"><input type="checkbox" id="st-dirpal" ${S.useDirPal ? 'checked' : ''}> Use the palette of “${esc(stDir().t)}” <span class="st-dir__pal">${stDir().pal.map(c => `<i style="background:${c}"></i>`).join('')}</span></label>` : ''}
+    <div class="st-label mt-s">Reference image <span class="st-hint">Optional. We read its colours; it stays in your browser.</span></div>
+    <div class="st-ref">
+      <label class="st-drop" id="st-drop"><input type="file" accept="image/*" id="st-file" hidden>
+        ${stRefImg ? `<img src="${stRefImg}" alt="Reference">` : '<span class="st-drop__t">Drop an image or click</span>'}
+      </label>
       <div>
-        <p class="eyebrow">Tool · Prompt Studio</p>
-        <h1 class="h-xl">Answer the questions. Get a real prompt.</h1>
-        <p class="lede mt-s">Industry tags and art directions from the Prompt Atlas, wired to the Realism Rules. The prompt is written in the order that works: the shot first, then camera, light and look, the rules after, the negatives last.</p>
+        ${S.palette.length ? `<div class="st-pal">${S.palette.map(c => `<button type="button" class="st-sw" style="background:${c}" data-copy="${c}" title="${c}"></button>`).join('')}</div>` : ''}
+        ${stF('Take from the reference', stChips('refUse', ['composition', 'pose', 'light', 'colour', 'wardrobe'], true))}
+        ${stRefImg || S.palette.length ? '<button type="button" class="btn btn--ghost btn--small mt-s" id="st-ref-clear">Remove</button>' : ''}
       </div>
-      <div class="st-hero__btns">
-        <button class="btn btn--ghost btn--small" id="st-reset">Start over</button>
-      </div>
+    </div>`;
+}
+function stepFinish() {
+  return `
+    <div class="st-label">Realism rules <span class="st-hint">From the Realism Rules slides. Tap to switch off.</span></div>
+    <div class="st-rules">${ST_RULES.map(([id, name, , p]) => {
+      const off = p && !stPeopleOn(), on = S.rules[id] && !off;
+      return `<button type="button" class="st-rule ${on ? 'is-on' : ''} ${off ? 'is-off' : ''}" data-rule="${id}" ${off ? 'disabled' : ''}>
+        <span class="st-rule__img">${id !== 'real' ? `<img src="${IMG}rule/${id}.jpg" alt="" loading="lazy">` : '<b>Real,<br>not perfect</b>'}</span>
+        <span class="st-rule__t">${name}</span></button>`;
+    }).join('')}</div>
+    <div class="st-row mt-s">
+      ${stF('Model', stChips('model', ST_OPT.model))}
+      ${stF('Size', stChips('res', ST_OPT.res))}
     </div>
+    ${stF('Format', stChips('ratio', ST_OPT.ratio))}
+    ${stF('Extra things to avoid', stInput('extraNeg', 'Optional. Plants, landmarks'))}`;
+}
+const ST_STEP_FN = [stepBrief, stepPeople, stepPlace, stepCamera, stepLight, stepLook, stepFinish];
 
-    <div class="st-grid">
-      <div class="st-form">
-        ${stStep('01', 'Industry', 'The client’s field. It sets the tags and the things to avoid.', `<div id="st-ind">${stIndustryHTML()}</div>`)}
-        ${stStep('02', 'Art direction', 'One direction per image. The palette comes with it.', `<div id="st-dir">${stDirHTML()}</div>`)}
-        ${stStep('03', 'People', 'Who is in the shot. One person is the safest start.', `${stChips('people', ST_OPT.people)}<div id="st-people" class="mt-s">${stPeopleHTML()}</div>`)}
-        ${stStep('04', 'Place', 'A real place the viewer can name.', [
-          stField('Country', `<select class="st-in" data-sel="country">${Object.keys(ST_COUNTRY).map(c => `<option ${S.country === c ? 'selected' : ''}>${c}</option>`).join('')}</select>`),
-          stField('City', `<div id="st-city">${stCityHTML()}</div>`),
-          stField('Setting', stChips('place', ST_OPT.place, { wrap: true })),
-          stField('Place details', stInput('placeNote', 'Optional. For example: a large window, a wooden desk'))
-        ].join(''))}
-        ${stStep('05', 'Camera', 'Four words give the model a real camera position.', [
-          stField('Shot size', stChips('shot', ST_OPT.shot, { wrap: true })),
-          stField('Lens', stChips('lens', ST_OPT.lens, { wrap: true })),
-          stField('Angle', stChips('angle', ST_OPT.angle, { wrap: true })),
-          stField('Focus', stChips('focus', ST_OPT.focus, { wrap: true })),
-          stField('Camera look', stChips('look', ST_OPT.look, { wrap: true }))
-        ].join(''))}
-        ${stStep('06', 'Light', 'Always say where the light comes from.', [
-          stLightHTML(),
-          stField('Direction', stChips('ldir', ST_OPT.ldir, { wrap: true })),
-          stField('Time of day', stChips('time', ST_OPT.time, { wrap: true }))
-        ].join(''))}
-        ${stStep('07', 'Composition and colour', 'One focal point. Add the type yourself, in the brand font.', [
-          stField('Layout', stChips('layout', ST_OPT.layout, { wrap: true })),
-          stField('Space for copy', stChips('space', ST_OPT.space, { wrap: true })),
-          stField('Materials', stChips('material', ST_OPT.material, { multi: true, wrap: true }), 'Optional'),
-          `<label class="st-check"><input type="checkbox" id="st-dirpal" ${S.useDirPal ? 'checked' : ''}> Use the art direction palette</label>`
-        ].join(''))}
-        ${stStep('08', 'Reference image', 'Optional. Build the prompt from a picture you like.', `<div id="st-ref-host">${stRefHTML()}</div>`)}
-        ${stStep('09', 'Realism rules', 'From the Realism Rules. People rules switch off when there are no people.', `<div id="st-rules">${stRulesHTML()}</div>${stField('Extra things to avoid', stInput('extraNeg', 'Optional. For example: plants, landmarks'))}`)}
-        ${stStep('10', 'Output', 'Pick the model and the size before you run anything.', [
-          stField('Model', stChips('model', ST_OPT.model)),
-          stField('Format', stChips('ratio', ST_OPT.ratio, { wrap: true })),
-          stField('Size', stChips('res', ST_OPT.res))
-        ].join(''))}
-      </div>
+function stStepDone(i) {
+  return [!!S.ind || !!S.ownDir, stPeopleOn() ? !!S.action : !!S.subject, !!S.place, true, true, true, true][i];
+}
 
+/* ---------- render ---------- */
+function renderStudio() {
+  $('#view-studio').innerHTML = `
+  <div class="wrap">
+    <div class="st-top">
+      <div><p class="eyebrow">Tool · Prompt Studio</p><h1 class="h-l">Build a real prompt in seven steps.</h1></div>
+      <button class="btn btn--ghost btn--small" id="st-reset">Start over</button>
+    </div>
+    <nav class="st-bar" id="st-rail" aria-label="Steps"></nav>
+    <div class="st-app">
+      <div class="st-stack"><section class="st-panel" id="st-panel"></section></div>
       <aside class="st-out" id="st-out"></aside>
     </div>
   </div>`;
-  stRenderOut();
+  stRenderRail(); stRenderStep(); stRenderOut();
+}
+function stRenderRail() {
+  const pct = S.step / (ST_STEPS.length - 1) * 100;
+  $('#st-rail').innerHTML = `<div class="st-bar__line"><i style="width:${pct}%"></i></div>` + ST_STEPS.map(([id, t], i) => `
+    <button type="button" class="st-rl ${S.step === i ? 'is-on' : ''} ${i < S.step ? 'is-past' : ''} ${stStepDone(i) ? 'is-done' : ''}" data-step="${i}">
+      <span class="st-rl__n">${stStepDone(i) && i !== S.step ? '✓' : i + 1}</span><span class="st-rl__t">${t}</span>
+    </button>`).join('');
+}
+function stRenderStep() {
+  const i = S.step, [, t, sub] = ST_STEPS[i];
+  $('#st-panel').innerHTML = `
+    <div class="st-panel__head"><span class="st-panel__n">Step ${i + 1} of ${ST_STEPS.length}</span><h2 class="st-panel__t">${t}</h2><p class="st-panel__s">${sub}</p></div>
+    <div class="st-panel__body">${ST_STEP_FN[i]()}</div>
+    <div class="st-panel__nav">
+      <button class="btn btn--ghost" data-go-step="${i - 1}" ${i === 0 ? 'disabled' : ''}>Back</button>
+      ${i < ST_STEPS.length - 1 ? `<button class="btn" data-go-step="${i + 1}">Next: ${ST_STEPS[i + 1][1]}</button>` : '<button class="btn" data-copyall="1">Copy the prompt</button>'}
+    </div>`;
+  if (i === 3) stMount3D();
+}
+function stMount3D() {
+  const el = $('#st3d'); if (!el) return;
+  if (window.ST3D) window.ST3D.mount(el, S);
+  else document.addEventListener('st3d-ready', () => window.ST3D.mount($('#st3d'), S), { once: true });
 }
 
 /* ---------- the prompt ---------- */
@@ -229,13 +367,11 @@ function stBuild() {
   const ind = stInd(), dir = stDir(), people = stPeopleOn();
   const ageTxt = { child: 'a child of about 8', teen: 'a teenager', '20s': 'in their 20s', '30s': 'in their 30s', '40s': 'in their 40s', '50s': 'in their 50s', '60s': 'in their 60s' }[S.age];
   const city = (ST_COUNTRY[S.country] || []).length ? (S.city && S.city !== 'Any city' ? `${S.city}, ${S.country}` : S.country) : (S.cityOther || '');
-  const place = `${/^(a|an|the) /i.test(S.place) ? '' : (/^[aeiou]/i.test(S.place) ? 'an ' : 'a ')}${S.place}${city ? ' in ' + city : ''}`;
+  const place = `${/^[aeiou]/i.test(S.place) ? 'an ' : 'a '}${S.place}${city ? ' in ' + city : ''}`;
   let shot = '';
   if (people) {
     const g = S.gender === 'woman' ? 'woman' : 'man';
-    const who = (S.age === 'child' || S.age === 'teen')
-      ? `${S.age === 'child' ? 'An ordinary ' + S.culture + ' child' : 'An ordinary ' + S.culture + ' teenager'}${S.age === 'child' ? ' of about 8' : ''}`
-      : `An ordinary ${S.culture} ${g} ${ageTxt}`;
+    const who = S.age === 'child' ? `An ordinary ${S.culture} child of about 8` : S.age === 'teen' ? `An ordinary ${S.culture} teenager` : `An ordinary ${S.culture} ${g} ${ageTxt}`;
     const clothes = S.clothing || stClothes(S.culture, g, S.age);
     if (S.people === 'one') shot = `ONLY ONE PERSON. ${who}, ${clothes}`;
     else if (S.people === 'two') shot = S.gender === 'mixed'
@@ -244,102 +380,95 @@ function stBuild() {
     else shot = `A small group of three to four ordinary ${S.culture} people ${ageTxt}, ${S.gender === 'mixed' ? 'men and women' : (S.gender === 'woman' ? 'women' : 'men')}, ${clothes}`;
     shot += `${S.action ? ', ' + S.action : ''}, in ${place}.`;
     if (S.subject) shot += ` ${cap(S.subject)}.`;
-  } else {
-    shot = `${S.subject ? cap(S.subject) : 'The product'}, in ${place}. No people.`;
-  }
+  } else shot = `${S.subject ? cap(S.subject) : 'The product'}, in ${place}. No people.`;
   if (S.placeNote) shot += ` ${cap(S.placeNote)}.`;
   const mats = ST_MATERIALS[S.country];
   if (mats && S.place !== 'plain studio backdrop' && !['desert', 'beach'].includes(S.place)) shot += ` Local materials: ${mats}.`;
 
   const camera = `${cap(S.shot)}, ${S.lens.replace(/ (wide|documentary|natural|portrait|macro)$/, '')}, ${S.angle}, ${S.focus}. ${cap(S.look)}.`;
   const light = `${cap(S.light)}, ${S.ldir}, ${S.time}.${S.rules.light && !/(golden|neon|candle|moon|low key)/.test(S.light + S.time) ? ' Neutral daylight, true white balance.' : ''}`;
-
   const look = [];
-  if (dir) look.push(`Art direction "${dir.t}": ${dir.k}.`);
+  if (S.ownDir) look.push(`Art direction: ${S.ownDir.replace(/\.$/, '')}.`);
+  else if (dir) { const ad = ST_AD[S.ind + '-' + S.dir]; look.push(ad ? `Art direction "${dir.t}": ${ad[0]} Mood: ${ad[1].toLowerCase()}. ${ad[2]}` : `Art direction "${dir.t}": ${dir.k}.`); }
   look.push(`${cap(S.layout)}, ${S.space}.`);
-  const pal = (S.palette.length && S.refUse.includes('colour')) ? S.palette : (S.useDirPal && dir ? dir.pal : []);
+  const pal = (S.palette.length && S.refUse.includes('colour')) ? S.palette : (S.useDirPal && dir && !S.ownDir ? dir.pal : []);
   if (pal.length) look.push(`Palette ${pal.join(', ')}, shown through real objects, not coloured light.`);
   if (S.material.length) look.push(`Materials: ${S.material.join(', ')}.`);
   if ((stRefImg || S.palette.length) && S.refUse.length) look.push(`Use the attached reference image for ${S.refUse.join(', ')} only. Keep everything else from this brief.`);
-
   const autoRules = { ...S.rules };
   if (/(writ|sign|note|pen)/i.test(S.action) && !S.rules.writingTouched) autoRules.writing = true;
   const rules = ST_RULES.filter(([id, , , p]) => autoRules[id] && !(p && !people)).map(r => r[2]);
-
   const neg = people
     ? ['smooth plastic skin', 'CGI', '3D render look', 'over-retouched', 'glossy face', 'advertising smile', 'flat lighting', 'extra fingers', 'readable text', 'fake logos', 'floating objects', 'watermark']
     : ['CGI', '3D render look', 'over-retouched', 'flat lighting', 'readable text', 'fake logos', 'floating objects', 'watermark'];
   if (ind) neg.push(ind.neg);
   if (S.extraNeg) neg.push(S.extraNeg);
-
-  const fmt = `${S.ratio}, ${S.res}.`;
-  return { shot, camera, light, look: look.join(' '), rules, neg: neg.join(', '), fmt };
+  return { shot, camera, light, look: look.join(' '), rules, neg: neg.join(', '), fmt: `${S.ratio}, ${S.res}.` };
 }
-const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-
-function stChecks(p) {
+function stChecks() {
   const out = [];
   const free = [S.subject, S.action, S.clothing, S.placeNote, S.extraNeg].join(' ').toLowerCase();
   const bad = ST_BANNED.filter(w => free.includes(w));
-  if (bad.length) out.push(['warn', `Remove “${bad.join('”, “')}”. Write real, ordinary, candid, natural instead.`]);
-  const d = stDir();
-  if (d && /(golden|sunset|dusk)/i.test(d.k) && S.rules.light && !/golden/.test(S.light + S.time)) out.push(['tip', `This direction mentions ${d.k.match(/golden hour|sunset|dusk/i)[0]}. Keep it for a mood piece, or drop the light rule.`]);
+  if (bad.length) out.push(['warn', `Remove “${bad.join('”, “')}”. Write real, ordinary, candid instead.`]);
   if (/golden hour/.test(S.light + ' ' + S.time) && S.rules.light) out.push(['warn', 'Golden hour fights the light rule. Use morning or midday for real-life shots.']);
-  if (S.model === 'gpt' && stPeopleOn()) out.push(['tip', 'GPT 2.6 can make faces look glossy. Nano Banana 2.1 keeps people real.']);
-  if (S.model === 'nano' && /text|letter|word|logo/i.test(S.subject)) out.push(['tip', 'For text inside the image, GPT 2.6 is stronger. Better still, add the text yourself.']);
-  if (!S.ind) out.push(['tip', 'Pick an industry to get its tags and its avoid list.']);
-  if (S.people === 'group') out.push(['tip', 'Groups break more often. Test one person first, then add people.']);
-  if (!out.length) out.push(['ok', 'Ready. Test one image at 1K first, check it, then run the rest.']);
+  const d = stDir();
+  if (d && /(golden|sunset|dusk)/i.test(d.k) && S.rules.light && !/golden/.test(S.light + S.time)) out.push(['tip', `This direction says ${d.k.match(/golden hour|sunset|dusk/i)[0]}. Keep it for mood pieces.`]);
+  if (S.model === 'gpt' && stPeopleOn()) out.push(['tip', 'GPT 2.6 can make faces glossy. Nano Banana 2.1 keeps people real.']);
+  if (S.people === 'group') out.push(['tip', 'Test one person first, then add people.']);
+  if (!out.length) out.push(['ok', 'Ready. Test one image at 1K, check it, then run the rest.']);
   return out;
 }
-
+function stBoard() {
+  const i = stInd(), cells = [];
+  if (i && S.dir > -1 && !S.ownDir) cells.push([`${IMG}ind/${i.id}-${S.dir}.jpg`, i.dirs[S.dir].t]);
+  cells.push([`${IMG}term/${slugOf(S.angle)}.jpg`, S.angle]);
+  cells.push([`${IMG}term/${slugOf(S.light)}.jpg`, S.light]);
+  const ld = ST_LDIR.find(x => x[0] === S.ldir); if (ld) cells.push([`${IMG}term/${ld[2]}.jpg`, S.ldir, ld[3]]);
+  return `<div class="st-board">${cells.map(([src, t, flip]) => `<figure><img src="${src}" alt="" loading="lazy"${flip ? ' style="transform:scaleX(-1)"' : ''}><figcaption>${esc(t)}</figcaption></figure>`).join('')}</div>`;
+}
 function stRenderOut() {
   const p = stBuild();
-  const full = [p.shot, 'Camera: ' + p.camera, 'Light: ' + p.light, 'Look: ' + p.look, p.rules.length ? 'Rules: ' + p.rules.join(' ') : '', 'Avoid: ' + p.neg + '.', 'Format: ' + p.fmt].filter(Boolean).join('\n\n');
-  const master = [p.look, p.rules.join(' ')].filter(Boolean).join('\n');
-  const done = [S.ind, S.dir > -1, stPeopleOn() ? S.action : S.subject, S.place, S.light, S.shot].filter(Boolean).length;
-  const model = S.model === 'nano' ? 'Nano Banana 2.1: real people, matte skin. About 65 credits at 2K.' : 'GPT 2.6: text and edits. About 15 credits at 1K Low, 175 at 2K High.';
+  const parts = [['The shot', p.shot], ['Camera', p.camera], ['Light', p.light], ['Look', p.look], ['Rules', p.rules.join(' ')], ['Avoid', p.neg + '.'], ['Format', p.fmt]].filter(x => x[1]);
+  const full = parts.map(([t, x], k) => k === 0 ? x : `${t}: ${x}`).join('\n\n');
+  const done = ST_STEPS.filter((_, i) => stStepDone(i)).length;
   $('#st-out').innerHTML = `
     <div class="st-out__card">
       <div class="st-out__top">
-        <div><div class="st-out__eyebrow">Your prompt</div><div class="st-meter"><span style="width:${Math.round(done / 6 * 100)}%"></span></div></div>
-        <button class="btn btn--small" data-copyall="main">Copy prompt</button>
+        <div><div class="st-out__eyebrow">Your prompt</div><div class="st-meter"><span style="width:${Math.round(done / ST_STEPS.length * 100)}%"></span></div></div>
+        <button class="btn btn--small" data-copyall="1">Copy</button>
       </div>
-      <ol class="st-parts">
-        <li><b>The shot</b><p>${esc(p.shot)}</p></li>
-        <li><b>Camera</b><p>${esc(p.camera)}</p></li>
-        <li><b>Light</b><p>${esc(p.light)}</p></li>
-        <li><b>Look</b><p>${esc(p.look)}</p></li>
-        ${p.rules.length ? `<li><b>Rules</b><p>${esc(p.rules.join(' '))}</p></li>` : ''}
-        <li><b>Avoid</b><p>${esc(p.neg)}.</p></li>
-        <li><b>Format</b><p>${esc(p.fmt)}</p></li>
-      </ol>
-      <div class="st-checks">${stChecks(p).map(([t, m]) => `<p class="st-ck st-ck--${t}">${esc(m)}</p>`).join('')}</div>
-      <p class="st-model">${esc(model)}</p>
+      ${stBoard()}
+      <div class="st-text">${parts.map(([t, x]) => `<p><b>${t}</b> ${esc(x)}</p>`).join('')}</div>
+      <div class="st-checks">${stChecks().map(([t, m]) => `<p class="st-ck st-ck--${t}">${esc(m)}</p>`).join('')}</div>
     </div>
-    <details class="st-out__card st-space">
-      <summary>For a Magnific Space: three text nodes</summary>
-      <p class="st-step__s">Wire the Brief first and the rules after. Too many rules on top bury the shot.</p>
-      ${[['Brief', [p.shot, 'Camera: ' + p.camera, 'Light: ' + p.light].join('\n')], ['Master Direction', master], ['Never List', p.neg]].map(([t, txt]) => `
-        <div class="st-node"><div class="st-node__top"><b>${t}</b><button class="st-copy" data-copytxt="${esc(txt)}">Copy</button></div><pre>${esc(txt)}</pre></div>`).join('')}
+    <details class="st-space">
+      <summary>Copy as three Magnific nodes</summary>
+      ${[['Brief', [p.shot, 'Camera: ' + p.camera, 'Light: ' + p.light].join('\n')], ['Master Direction', [p.look, p.rules.join(' ')].filter(Boolean).join('\n')], ['Never List', p.neg]].map(([t, txt]) => `
+        <div class="st-node"><div class="st-node__top"><b>${t}</b><button class="st-copy" data-copytxt="${esc(txt)}">Copy</button></div></div>`).join('')}
+      <p class="st-hint">Wire the Brief first, the rules after.</p>
     </details>`;
   $('#st-out').dataset.full = full;
 }
+function stChanged(rerenderStep) {
+  stSave(); stRenderOut(); stRenderRail();
+  if (rerenderStep) stRenderStep();
+  if (S.step === 3 && window.ST3D) {
+    window.ST3D.update(S);
+    const hud = $('.st3d-hud'); if (hud) hud.innerHTML = `<b>${esc(S.angle)}</b> · ${esc(S.shot)} · ${esc(S.lens)}`;
+  }
+}
 
-/* ---------- colours from a reference image ---------- */
+/* ---------- reference colours ---------- */
 function stPalette(img) {
-  const c = document.createElement('canvas'), n = 48;
-  c.width = n; c.height = n;
+  const c = document.createElement('canvas'), n = 48; c.width = n; c.height = n;
   const x = c.getContext('2d'); x.drawImage(img, 0, 0, n, n);
   const d = x.getImageData(0, 0, n, n).data, bins = {};
   for (let i = 0; i < d.length; i += 4) {
     const k = [d[i] >> 5, d[i + 1] >> 5, d[i + 2] >> 5].join(',');
-    const b = bins[k] || (bins[k] = { n: 0, r: 0, g: 0, b: 0 });
-    b.n++; b.r += d[i]; b.g += d[i + 1]; b.b += d[i + 2];
+    const b = bins[k] || (bins[k] = { n: 0, r: 0, g: 0, b: 0 }); b.n++; b.r += d[i]; b.g += d[i + 1]; b.b += d[i + 2];
   }
-  const hex = v => Math.round(v).toString(16).padStart(2, '0');
-  const top = Object.values(bins).sort((a, b) => b.n - a.n), out = [];
-  for (const b of top) {
+  const hex = v => Math.round(v).toString(16).padStart(2, '0'), out = [];
+  for (const b of Object.values(bins).sort((a, z) => z.n - a.n)) {
     const rgb = [b.r / b.n, b.g / b.n, b.b / b.n];
     if (out.every(o => Math.abs(o[0] - rgb[0]) + Math.abs(o[1] - rgb[1]) + Math.abs(o[2] - rgb[2]) > 60)) out.push(rgb);
     if (out.length === 5) break;
@@ -349,75 +478,67 @@ function stPalette(img) {
 function stLoadFile(f) {
   if (!f || !/^image\//.test(f.type)) return;
   const rd = new FileReader();
-  rd.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      stRefImg = rd.result; S.palette = stPalette(img);
-      if (!S.refUse.length) S.refUse = ['composition', 'colour'];
-      stSave(); $('#st-ref-host').innerHTML = stRefHTML(); stRenderOut(); toast('Reference added', S.palette.length + ' colours read');
-    };
-    img.src = rd.result;
-  };
+  rd.onload = () => { const img = new Image(); img.onload = () => {
+    stRefImg = rd.result; S.palette = stPalette(img); if (!S.refUse.length) S.refUse = ['composition', 'colour'];
+    stChanged(true); toast('Reference added', S.palette.length + ' colours read');
+  }; img.src = rd.result; };
   rd.readAsDataURL(f);
 }
 
 /* ---------- events ---------- */
-function stCopy(txt, label) {
-  const done = () => toast(label || 'Copied');
-  if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, done); else done();
-}
+function stCopy(txt, label) { const done = () => toast(label || 'Copied'); navigator.clipboard ? navigator.clipboard.writeText(txt).then(done, done) : done(); }
 document.addEventListener('click', e => {
   const v = $('#view-studio'); if (!v || !v.classList.contains('is-active')) return;
-  const t = e.target.closest('button, [data-copy]'); if (!t) return;
-  if (t.dataset.ind) {
-    S.ind = S.ind === t.dataset.ind ? '' : t.dataset.ind; S.dir = -1;
-    $$('#st-ind [data-ind]').forEach(b => b.classList.toggle('is-on', b.dataset.ind === S.ind));
-    $('#st-dir').innerHTML = stDirHTML();
-  } else if (t.dataset.dir !== undefined) {
-    S.dir = +t.dataset.dir;
-    $$('#st-dir [data-dir]').forEach(b => b.classList.toggle('is-on', +b.dataset.dir === S.dir));
-  } else if (t.dataset.k) {
+  const t = e.target.closest('button'); if (!t || !v.contains(t)) return;
+  if (t.dataset.step !== undefined || t.dataset.goStep !== undefined) {
+    S.step = Math.max(0, Math.min(ST_STEPS.length - 1, +(t.dataset.step ?? t.dataset.goStep)));
+    stSave(); stRenderRail(); stRenderStep();
+    $('#st-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
+  if (t.dataset.dir !== undefined) { S.dir = S.dir === +t.dataset.dir ? -1 : +t.dataset.dir; return stChanged(true); }
+  if (t.dataset.ltab) { S.lightTab = t.dataset.ltab; return stChanged(true); }
+  if (t.dataset.rule) { S.rules[t.dataset.rule] = !S.rules[t.dataset.rule]; S.rules[t.dataset.rule + 'Touched'] = true; return stChanged(true); }
+  if (t.dataset.k) {
     const k = t.dataset.k, val = t.dataset.v;
     if (t.dataset.multi) S[k] = (S[k] || []).includes(val) ? S[k].filter(x => x !== val) : [...(S[k] || []), val];
     else S[k] = val;
-    t.parentElement.querySelectorAll('.st-chip').forEach(b => {
-      const on = t.dataset.multi ? S[k].includes(b.dataset.v) : b.dataset.v === S[k];
-      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on);
-    });
-    if (k === 'light') $$('#view-studio [data-k="light"]').forEach(b => b.classList.toggle('is-on', b.dataset.v === S.light));
-    if (k === 'people') {
-      if (S.people === 'one' && S.gender === 'mixed') S.gender = 'man';
-      if (!S.rules.eyesTouched) S.rules.eyes = S.people === 'two' || S.people === 'group';
-      $('#st-people').innerHTML = stPeopleHTML(); $('#st-rules').innerHTML = stRulesHTML();
-    }
-    if (['gender', 'culture', 'age'].includes(k)) { const inp = $('#st-people [data-in="clothing"]'); if (inp) inp.placeholder = stClothes(S.culture, S.gender === 'mixed' ? 'man' : S.gender, S.age); }
-  } else if (t.dataset.copy) { stCopy(t.dataset.copy, 'Copied ' + t.dataset.copy); return; }
-  else if (t.dataset.copytxt) { stCopy(t.dataset.copytxt); return; }
-  else if (t.dataset.copyall) { stCopy($('#st-out').dataset.full, 'Prompt copied'); return; }
-  else if (t.id === 'st-reset') {
-    if (!confirm('Clear every answer and start over?')) return;
-    S = JSON.parse(JSON.stringify(ST_DEFAULT)); stRefImg = ''; stSave(); renderStudio(); return;
-  } else if (t.id === 'st-ref-clear') { stRefImg = ''; S.palette = []; S.refUse = []; $('#st-ref-host').innerHTML = stRefHTML(); }
-  else return;
-  stSave(); stRenderOut();
+    if (k === 'people') { if (S.people === 'one' && S.gender === 'mixed') S.gender = 'man'; if (!S.rules.eyesTouched) S.rules.eyes = S.people === 'two' || S.people === 'group'; }
+    return stChanged(true);
+  }
+  if (t.dataset.copy) return stCopy(t.dataset.copy, 'Copied ' + t.dataset.copy);
+  if (t.dataset.copytxt) return stCopy(t.dataset.copytxt);
+  if (t.dataset.copyall) return stCopy($('#st-out').dataset.full, 'Prompt copied');
+  if (t.id === 'st-reset') { if (!confirm('Clear every answer and start over?')) return; S = JSON.parse(JSON.stringify(ST_DEFAULT)); stRefImg = ''; stSave(); return renderStudio(); }
+  if (t.id === 'st-ref-clear') { stRefImg = ''; S.palette = []; S.refUse = []; return stChanged(true); }
 });
 document.addEventListener('input', e => {
-  const k = e.target.dataset && e.target.dataset.in; if (!k || !$('#view-studio').contains(e.target)) return;
-  S[k] = e.target.value; stSave(); stRenderOut();
+  const t = e.target; if (!$('#view-studio') || !$('#view-studio').contains(t)) return;
+  if (t.dataset.in) { S[t.dataset.in] = t.value; stChanged(false); if (t.dataset.in === 'ownDir') $$('#st-panel .st-dir').forEach(b => b.classList.toggle('is-on', !t.value && +b.dataset.dir === S.dir)); }
+  else if (t.dataset.own) {
+    const k = t.dataset.own; S[k] = t.value.trim() || ST_DEFAULT[k];
+    t.closest('.st-f, .st-panel__body').querySelectorAll(`[data-k="${k}"]`).forEach(b => b.classList.toggle('is-on', b.dataset.v === S[k]));
+    stChanged(false);
+  }
+  else if (t.dataset.range) {
+    const list = t.dataset.range === 'shot' ? ST_SHOT : ST_FOCUS;
+    S[t.dataset.range] = list[+t.value][0];
+    const box = t.closest('.st-f'); box.querySelector('.st-range__l b').textContent = S[t.dataset.range];
+    const w = box.querySelector('.st-when'); if (w) w.innerHTML = `<b>When to use</b> ${esc(list[+t.value][1])}`;
+    stChanged(false);
+  }
 });
 document.addEventListener('change', e => {
   const t = e.target; if (!$('#view-studio') || !$('#view-studio').contains(t)) return;
-  if (t.dataset.sel === 'country') {
-    S.country = t.value; S.city = (ST_COUNTRY[S.country] || [])[0] || ''; $('#st-city').innerHTML = stCityHTML();
-  } else if (t.dataset.rule) {
-    S.rules[t.dataset.rule] = t.checked; S.rules[t.dataset.rule + 'Touched'] = true;
-  } else if (t.id === 'st-dirpal') S.useDirPal = t.checked;
-  else if (t.id === 'st-file') { stLoadFile(t.files[0]); return; }
-  else return;
-  stSave(); stRenderOut();
+  if (t.dataset.sel) {
+    S[t.dataset.sel] = t.value;
+    if (t.dataset.sel === 'ind') S.dir = -1;
+    if (t.dataset.sel === 'country') S.city = (ST_COUNTRY[S.country] || [])[0] || '';
+    stChanged(['ind', 'country', 'culture'].includes(t.dataset.sel));
+  } else if (t.id === 'st-dirpal') { S.useDirPal = t.checked; stChanged(false); }
+  else if (t.id === 'st-file') stLoadFile(t.files[0]);
 });
 ['dragover', 'drop'].forEach(ev => document.addEventListener(ev, e => {
   const drop = e.target.closest && e.target.closest('#st-drop'); if (!drop) return;
-  e.preventDefault();
-  if (ev === 'drop') stLoadFile(e.dataTransfer.files[0]);
+  e.preventDefault(); if (ev === 'drop') stLoadFile(e.dataTransfer.files[0]);
 }));
