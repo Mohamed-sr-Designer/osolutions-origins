@@ -8,7 +8,7 @@
    ============================================================ */
 const ST_KEY = 'osol-studio-v4';
 const IMG = 'assets/img/studio/';
-const slugOf = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slugOf = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const GEN = k => IMG + 'gen/' + k + '.jpg';
 
 const ST_LOOK = [
@@ -176,7 +176,7 @@ function stPlaceImg(pl = S.place) {
   if (i > -1) return `${IMG}prof/${S.ind}-place-${i}.jpg`;
   const pr = stDirPreset();
   if (pr && pr.pl === pl) return `${IMG}ind/${S.ind}-${S.dir}.jpg`;
-  if (ST_GEN_PLACES.includes(pl)) return GEN('place-' + slugOf(pl));
+  if (ST_GEN_PLACES.includes(slugOf(pl).replace(/-/g, ' ')) || Object.values(PLX).some(l => l.includes(pl))) return GEN('place-' + slugOf(pl));
   return '';
 }
 function stRoleSex() {
@@ -267,7 +267,7 @@ function stScene(upto) {
   const i = stInd(), d = stDir(), items = [];
   if (i && upto > 0) items.push([d && !S.ownDir ? `${IMG}ind/${i.id}-${S.dir}.jpg` : '', d && !S.ownDir ? d.t : (S.ownDir ? 'Your idea' : i.n), i.n]);
   if (upto > 1) items.push(stPeopleOn() ? [stRoleImg(S.role), S.role ? cap(S.role) : (S.people === 'one' ? 'One person' : S.people === 'two' ? 'Two people' : 'A small group'), 'People']
-    : ['', S.people === 'hands' ? 'Hands only' : S.people === 'scale' ? 'Tiny figures for scale' : `No people, only the ${ST_SUBJ_WORD[stFocus()]}`, 'People']);
+    : [S.people === 'hands' ? GEN('ppl-hands') : S.people === 'scale' ? GEN('ppl-scale') : (d && !S.ownDir ? IMG + 'ind/' + i.id + '-' + S.dir + '.jpg' : stPlaceImg()), S.people === 'hands' ? 'Hands only' : S.people === 'scale' ? 'Tiny figures for scale' : `No people, only the ${ST_SUBJ_WORD[stFocus()]}`, 'People']);
   if (upto > 2) items.push([stPlaceImg(), cap(S.place), 'Place']);
   if (upto > 3) items.push(['3d:angle', `${cap(S.angle)}, ${S.lens.split(' ')[0]}`, 'Camera']);
   if (upto > 4) items.push(['3d:light', `${cap(S.light)}`, 'Light']);
@@ -317,11 +317,11 @@ function stepPeople() {
       ${card('people', 'none', 'No people', `Only the ${word}`, dirImg, S.people === 'none')}${roleCards}</div>
       ${prof ? stOwn('role', prof.roles, 'Or write your own role, for example: a father picking up his kids') : ''}`;
   } else {
-    const extra = kind === 'space' ? ['scale', 'Small figures for scale', 'Tiny people far away. Shows size, keeps the focus on the ' + word] : ['hands', 'Hands only', 'Real hands using it. No faces.'];
+    const extra = kind === 'space' ? ['scale', 'Small figures for scale', 'Tiny people far away. Shows size, keeps the focus on the ' + word, GEN('ppl-scale')] : ['hands', 'Hands only', 'Real hands using it. No faces.', GEN('ppl-hands')];
     top = `<div class="st-pcs st-pcs--3 st-pcs--roles">
       ${card('people', 'none', 'No people', `The ${word} is the hero`, dirImg, S.people === 'none')}
-      ${card('people', extra[0], extra[1], extra[2], '', S.people === extra[0])}
-      <button type="button" class="st-pc st-pc--switch ${stPeopleOn() ? 'is-on' : ''}" data-openroles="1"><span class="st-pc__img"><span class="st-pc__txt"><i data-lucide="users"></i>People shot</span></span><span class="st-pc__t">Make it a people shot</span><span class="st-pc__tip">The camera follows the people, not the ${word}</span></button>
+      ${card('people', extra[0], extra[1], extra[2], extra[3], S.people === extra[0])}
+      <button type="button" class="st-pc st-pc--switch ${stPeopleOn() ? 'is-on' : ''}" data-openroles="1"><span class="st-pc__img">${prof && stRoleImg(prof.roles[0]) ? `<img src="${stRoleImg(prof.roles[0])}" alt="" loading="lazy">` : `<img src="${GEN('ppl-hands')}" alt="">`}</span><span class="st-pc__t">Make it a people shot</span><span class="st-pc__tip">The camera follows the people, not the ${word}</span></button>
     </div>
     ${stPeopleOn() || (S.open || {}).roles ? `<div class="st-label mt-s">Who is it about?</div><div class="st-pcs st-pcs--4 st-pcs--roles">${roleCards}</div>${prof ? stOwn('role', prof.roles, 'Or write your own role') : ''}` : ''}`;
   }
@@ -413,7 +413,7 @@ function stepLook() {
       ${stF('Space for text', stSelect('space', ST_OPT.space) + stOwn('space', ST_OPT.space))}
     </div>
     ${stDir() ? `<label class="st-check"><input type="checkbox" id="st-dirpal" ${S.useDirPal ? 'checked' : ''}> Use the “${esc(stDir().t)}” colours <span class="st-dir__pal">${stDir().pal.map(c => `<i style="background:${c}"></i>`).join('')}</span></label>` : ''}
-    ${fx.materials.length ? stF(`Materials for a ${FX_NAME[stFocus()].toLowerCase()} shot`, stGrid('st-pcs--7 st-pcs--sm', fx.materials.map(v => stPhoto('material', v, v, '', ST_GEN_MATS.includes(v) ? GEN('mat-' + slugOf(v)) : '', true)).join('')), 'Pick any') : ''}
+    ${fx.materials.length ? stF(`Materials for a ${FX_NAME[stFocus()].toLowerCase()} shot`, stGrid('st-pcs--7 st-pcs--sm', fx.materials.map(v => stPhoto('material', v, v, '', GEN('mat-' + slugOf(v)), true)).join('')), 'Pick any') : ''}
     ${stMore('look', 'More: reference image', `
       <div class="st-label">Reference image <span class="st-hint">We read its colours. It stays in your browser.</span></div>
       <div class="st-ref">
@@ -441,7 +441,7 @@ function stepFinish() {
     ${stF('Format', stChips('ratio', ST_OPT.ratio))}
     ${stMore('rules', `Realism rules for this ${FX_NAME[stFocus()].toLowerCase()} shot: ${on} on`, `
       <div class="st-rules">${rules.map(([id, name, , w]) => `<button type="button" class="st-rule ${stRuleOn(id) ? 'is-on' : ''}" data-rule="${id}">
-          <span class="st-rule__img">${w === 'f' ? `<span class="st-pc__txt"><i data-lucide="${FX_ICON[stFocus()]}"></i></span>` : `<img src="${id === 'real' ? GEN('rule-real') : IMG + 'rule/' + id + '.jpg'}" alt="" loading="lazy">`}</span>
+          <span class="st-rule__img">${`<img src="${id === 'real' ? GEN('rule-real') : IMG + 'rule/' + id + '.jpg'}" alt="" loading="lazy">`}</span>
           <span class="st-rule__t">${name}</span></button>`).join('')}</div>
       ${stF('Extra things to avoid', stInput('extraNeg', 'Plants, landmarks'))}`)}`;
 }
