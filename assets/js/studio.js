@@ -4,7 +4,7 @@
    the shot, camera, light, look, rules, negatives.
    Industries, directions and example photos come from the Prompt Atlas deck.
    ============================================================ */
-const ST_KEY = 'osol-studio-v2';
+const ST_KEY = 'osol-studio-v3';
 const IMG = 'assets/img/studio/';
 const slugOf = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -149,6 +149,7 @@ const ST_DEFAULT = {
   shot: 'medium close-up', lens: '50mm natural', focus: 'soft background, f/2.8', angle: 'eye level', look: 'full-frame digital, true colour',
   light: 'window light', lightTab: 'Natural', ldir: 'side lit from left', layout: 'rule of thirds', space: 'no text in image', material: [],
   useDirPal: true, palette: [], refUse: [], extraNeg: '', model: 'nano', ratio: '4:5', res: '2K',
+  role: '', props: [], sugg: {}, seen: {},
   rules: Object.fromEntries(ST_RULES.map(r => [r[0], r[0] !== 'writing' && r[0] !== 'eyes']))
 };
 let S = (() => { try { return Object.assign(JSON.parse(JSON.stringify(ST_DEFAULT)), JSON.parse(localStorage.getItem(ST_KEY)) || {}); } catch (e) { return JSON.parse(JSON.stringify(ST_DEFAULT)); } })();
@@ -181,9 +182,9 @@ function stSelect(key, list) {
 const stF = (label, inner, hint) => `<div class="st-f"><div class="st-label">${label}${hint ? ` <span class="st-hint">${hint}</span>` : ''}</div>${inner}</div>`;
 const stInput = (key, ph) => `<input class="st-in" data-in="${key}" value="${esc(S[key] || '')}" placeholder="${esc(ph)}" autocomplete="off">`;
 function stPhoto(key, v, title, tip, img, flip) {
-  const on = S[key] === v;
+  const on = S[key] === v, sg = (S.sugg || {})[key] === v;
   return `<button type="button" class="st-pc ${on ? 'is-on' : ''}" data-k="${key}" data-v="${esc(v)}" aria-pressed="${on}">
-    <span class="st-pc__img">${img ? `<img src="${img}" alt="" loading="lazy"${flip ? ' style="transform:scaleX(-1)"' : ''}>` : ''}</span>
+    <span class="st-pc__img">${img ? `<img src="${img}" alt="" loading="lazy"${flip ? ' style="transform:scaleX(-1)"' : ''}>` : ''}${sg ? '<span class="st-badge">From your idea</span>' : ''}</span>
     <span class="st-pc__t">${esc(title)}</span>${tip ? `<span class="st-pc__tip">${esc(tip)}</span>` : ''}</button>`;
 }
 /* a free-text box under a set of choices: typing overrides the choice */
@@ -200,6 +201,57 @@ function stInd() { return STUDIO_IND.find(i => i.id === S.ind); }
 function stDir() { const i = stInd(); return i && S.dir > -1 ? i.dirs[S.dir] : null; }
 function stPeopleOn() { return S.people !== 'none'; }
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+
+/* ---------- the thread: what the industry and direction pass to later steps ---------- */
+function stProf() { return (typeof ST_PROFILE !== 'undefined' ? ST_PROFILE : {})[S.ind] || null; }
+const ST_SUBJ_WORD = { car: 'car', product: 'product', building: 'building', device: 'screen or device', room: 'space', food: 'food', vehicle: 'vehicle', person: 'place' };
+const stRoleImg = r => { const p = stProf(), i = p ? p.roles.indexOf(r) : -1; return i > -1 ? `${IMG}prof/${S.ind}-role-${i}.jpg` : ''; };
+function stPlaceImg(pl = S.place) {
+  const p = stProf(), i = p ? p.places.indexOf(pl) : -1;
+  if (i > -1) return `${IMG}prof/${S.ind}-place-${i}.jpg`;
+  if (ST_OPT.place.includes(pl)) return GEN('place-' + slugOf(pl));
+  const pr = stDirPreset();
+  if (pr && pr.pl === pl) return `${IMG}ind/${S.ind}-${S.dir}.jpg`;
+  return '';
+}
+function stDirPreset() { return S.dir > -1 ? (typeof ST_PRESET !== 'undefined' ? ST_PRESET : {})[S.ind + '-' + S.dir] : null; }
+function stRoleSex() {
+  const r = (S.role || '').toLowerCase();
+  if (/\b(woman|mother|girl|bride)\b/.test(r)) S.gender = 'woman';
+  else if (/\b(man|father|groom|boy)\b/.test(r)) S.gender = 'man';
+  else if (/couple|family|team/.test(r)) { S.gender = 'mixed'; if (S.people === 'one') S.people = /couple/.test(r) ? 'two' : 'group'; }
+  if (/\b(kids|child|children)\b/.test(r)) { S.age = 'child'; if (/kids|children/.test(r) && S.people === 'one') S.people = 'group'; }
+  if (S.people === 'one' && S.gender === 'mixed') S.gender = 'man';
+}
+function stPickInd(id) {
+  S.ind = id; S.dir = -1; S.indOpen = false; S.role = ''; S.props = []; S.sugg = {};
+  const p = stProf(); if (!p) return;
+  S.place = p.places[0]; S.people = p.subj === 'person' ? 'one' : 'none';
+  if (S.people !== 'none') { S.role = p.roles[0]; stRoleSex(); }
+}
+function stApplyPreset() {
+  const pr = stDirPreset(), p = stProf(); if (!pr || !p) { S.sugg = {}; return; }
+  const sg = {
+    people: pr.p, role: pr.p !== 'none' && pr.r != null ? p.roles[pr.r] : '',
+    place: typeof pr.pl === 'number' ? p.places[pr.pl] : pr.pl,
+    angle: pr.a, shot: pr.s, lens: (typeof L !== 'undefined' ? L : {})[pr.l] || '50mm natural', light: pr.li, ldir: pr.ld, time: pr.t
+  };
+  Object.assign(S, sg); S.sugg = sg;
+  S.lightTab = Object.keys(ST_LIGHT).find(t => ST_LIGHT[t].some(x => x[0] === sg.light)) || 'Natural';
+  stRoleSex();
+  if (!S.rules.eyesTouched) S.rules.eyes = S.people === 'two' || S.people === 'group';
+}
+/* a strip of what was chosen in earlier steps, so every step shows the same story */
+function stScene(upto) {
+  const i = stInd(), d = stDir(), items = [];
+  if (i && upto > 0) items.push([d && !S.ownDir ? `${IMG}ind/${i.id}-${S.dir}.jpg` : '', d && !S.ownDir ? d.t : (S.ownDir ? 'Your idea' : i.n), i.n]);
+  if (upto > 1) items.push(stPeopleOn() ? [stRoleImg(S.role), S.role ? cap(S.role) : `${S.people === 'one' ? 'One person' : S.people === 'two' ? 'Two people' : 'A small group'}`, 'People'] : ['', `No people, only the ${ST_SUBJ_WORD[(stProf() || {}).subj] || 'subject'}`, 'People']);
+  if (upto > 2) items.push([stPlaceImg(), cap(S.place), 'Place']);
+  if (upto > 3) items.push([`${IMG}term/${slugOf((ST_ANGLE.find(a => a[0] === S.angle) || ST_ANGLE[0])[0])}.jpg`, `${cap(S.shot)}, ${S.lens.split(' ')[0]}`, 'Camera']);
+  if (upto > 4) items.push([`${IMG}term/${slugOf(S.light)}.jpg`, `${cap(S.light)}, ${S.ldir}`, 'Light']);
+  if (!items.length) return '';
+  return `<div class="st-scene">${items.map(([src, t, k], n) => `<button type="button" class="st-scene__i" data-step="${n}">${src ? `<img src="${src}" alt="" loading="lazy">` : '<span class="st-scene__ph"></span>'}<span><small>${esc(k)}</small>${esc(t)}</span></button>`).join('')}</div>`;
+}
 
 /* ---------- steps ---------- */
 const GEN = k => IMG + 'gen/' + k + '.jpg';
@@ -231,39 +283,69 @@ function stepBrief() {
         <div class="st-tags"><span class="st-label">Tags</span>${i.tags.map(t => `<button type="button" class="st-tag" data-copy="${esc(t)}">${esc(t)}</button>`).join('')}</div>
         <p class="st-when"><b>Avoid</b> ${esc(i.neg)}</p>`)}` : `<input class="st-in st-own mt-s" data-in="ownDir" value="${esc(S.ownDir || '')}" placeholder="Or skip and write your own idea" autocomplete="off">`}`;
 }
+function stRoleClothes(role, g) {
+  const r = (role || '').toLowerCase();
+  const hij = g === 'woman' && ['Saudi', 'Emirati', 'Kuwaiti', 'Qatari', 'Bahraini', 'Omani', 'Egyptian'].includes(S.culture) ? ' and a hijab' : '';
+  if (/doctor|dermatologist|pharmacist|scientist/.test(r)) return 'a white coat over everyday clothes' + hij;
+  if (/nurse/.test(r)) return 'green scrubs' + hij;
+  if (/chef/.test(r)) return 'a white chef jacket';
+  if (/engineer|site|worker|technician|courier|warehouse|truck/.test(r)) return 'a plain work uniform' + hij;
+  if (/boxer|footballer|athlete|runner|coach/.test(r)) return 'worn sportswear';
+  if (/kids|child/.test(r)) return 'everyday kids clothes';
+  return '';
+}
 function stepPeople() {
-  const sugg = stClothes(S.culture, S.gender === 'mixed' ? 'man' : S.gender, S.age);
+  const prof = stProf();
+  const g = S.gender === 'mixed' ? 'man' : S.gender;
+  const sugg = stRoleClothes(S.role, g) || stClothes(S.culture, g, S.age);
+  const subj = prof ? ST_SUBJ_WORD[prof.subj] || 'subject' : 'subject';
+  const noImg = stDir() && !S.ownDir ? `${IMG}ind/${S.ind}-${S.dir}.jpg` : stPlaceImg();
+  const sg = S.sugg || {};
+  const roles = prof ? `
+    <div class="st-pcs st-pcs--4 st-pcs--roles">
+      <button type="button" class="st-pc ${!stPeopleOn() ? 'is-on' : ''}" data-k="people" data-v="none"><span class="st-pc__img">${noImg ? `<img src="${noImg}" alt="" loading="lazy">` : ''}${sg.people === 'none' ? '<span class="st-badge">From your idea</span>' : ''}</span><span class="st-pc__t">No people</span><span class="st-pc__tip">Only the ${esc(subj)}</span></button>
+      ${prof.roles.map(r => `<button type="button" class="st-pc ${stPeopleOn() && S.role === r ? 'is-on' : ''}" data-k="role" data-v="${esc(r)}"><span class="st-pc__img"><img src="${stRoleImg(r)}" alt="" loading="lazy">${sg.role === r && sg.people !== 'none' ? '<span class="st-badge">From your idea</span>' : ''}</span><span class="st-pc__t">${esc(r)}</span></button>`).join('')}
+    </div>
+    ${stOwn('role', prof.roles, 'Or write your own role, for example: a father picking up his kids')}` : stChips('people', ST_OPT.people);
+  const props = prof ? stF(stPeopleOn() ? 'In the scene' : `Around the ${subj}`, stChips('props', prof.props, true), 'Pick any') : '';
   return `
-    ${stChips('people', ST_OPT.people)}
+    ${stScene(1)}
+    ${roles}
     ${stPeopleOn() ? `
       <div class="st-row">
+        ${prof ? stF('How many', stChips('people', ST_OPT.people.slice(1))) : ''}
         ${stF('Who', stChips('gender', S.people === 'one' ? ST_OPT.gender.slice(0, 2) : ST_OPT.gender))}
-        ${stF('Age', stChips('age', ST_OPT.age))}
       </div>
-      ${stF('Doing what?', stInput('action', 'Talking to a client across a desk'))}
+      ${stF('Age', stChips('age', ST_OPT.age))}
+      ${stF('Doing what?', stInput('action', S.role ? `The ${S.role}, busy with something real` : 'Talking to a client across a desk'))}
+      ${props}
       ${stMore('people', `More: culture (${esc(S.culture)}), clothing, extras`, `
         ${stF('Culture', stSelect('culture', ST_OPT.culture) + stOwn('culture', ST_OPT.culture, 'Or type a culture'))}
         ${stF('Clothing', stInput('clothing', sugg), 'Empty uses the suggestion')}
-        ${stF('Also in the shot', stInput('subject', 'A laptop turned away, a coffee cup'))}`)}` :
-      stF('What is in the shot?', stInput('subject', 'A perfume bottle on a stone ledge'))}`;
+        ${stF('Also in the shot', stInput('subject', 'A laptop turned away, a coffee cup'))}`)}` : `
+      ${stF(`What is the ${subj}?`, stInput('subject', prof ? `The ${prof.props[0]}, the hero of the frame` : 'A perfume bottle on a stone ledge'))}
+      ${props}`}`;
 }
 function stepPlace() {
-  const cities = ST_COUNTRY[S.country] || [];
+  const cities = ST_COUNTRY[S.country] || [], prof = stProf(), pr = stDirPreset();
+  const own = prof ? [...prof.places, ...(pr && typeof pr.pl === 'string' ? [pr.pl] : [])] : [];
+  const gen = ST_OPT.place.map(v => stPhoto('place', v, v, '', GEN('place-' + slugOf(v)))).join('');
   return `
-    ${stGrid('st-pcs--6 st-pcs--sm', ST_OPT.place.map(v => stPhoto('place', v, v, '', GEN('place-' + slugOf(v)))).join(''))}
-    ${stOwn('place', ST_OPT.place, 'Or describe your own place')}
+    ${stScene(2)}
+    ${prof ? stGrid(own.length > 3 ? 'st-pcs--4' : 'st-pcs--3', own.map(v => stPhoto('place', v, v, '', stPlaceImg(v))).join('')) : stGrid('st-pcs--6 st-pcs--sm', gen)}
+    ${stOwn('place', prof ? own : ST_OPT.place, 'Or describe your own place')}
     <div class="st-row">
       ${stF('Country', stSelect('country', Object.keys(ST_COUNTRY)))}
       ${stF('City', cities.length ? stSelect('city', ['Any city', ...cities]) : stInput('cityOther', 'City and country'))}
     </div>
-    ${stMore('place', `More: time of day (${esc(S.time)}), details`, `
-      ${stGrid('st-pcs--7 st-pcs--sm', ST_OPT.time.map(v => stPhoto('time', v, v, '', GEN('time-' + slugOf(v)))).join(''))}
-      ${stOwn('time', ST_OPT.time, 'Or type a time')}
+    ${stMore('place', `More: ${prof ? 'other places, ' : ''}time of day (${esc(S.time)}), details`, `
+      ${prof ? stF('Other places', stGrid('st-pcs--6 st-pcs--sm', gen)) : ''}
+      ${stF('Time of day', stGrid('st-pcs--7 st-pcs--sm', ST_OPT.time.map(v => stPhoto('time', v, v, '', GEN('time-' + slugOf(v)))).join('')) + stOwn('time', ST_OPT.time, 'Or type a time'))}
       ${stF('Place details', stInput('placeNote', 'A large window, a wooden desk'))}`)}`;
 }
-function stepCamera() {
+function st3dBox(light) {
   return `
-    <div class="st3d-wrap">
+    <div class="st3d-wrap ${light ? 'is-light' : ''}">
       <div class="st3d" id="st3d"></div>
       <div class="st3d-vf"><span>What the camera sees</span></div>
       <div class="st3d-nav">
@@ -273,12 +355,18 @@ function stepCamera() {
         <button type="button" data-v3="top" title="Top (7)">Top <kbd>7</kbd></button>
         <button type="button" data-v3="camera" class="st3d-cam" title="Look through the camera (0)">◉ Camera <kbd>0</kbd></button>
       </div>
-      <div class="st3d-hint"><span class="h-scene">Drag to orbit · Right-drag or Shift to pan · Scroll to zoom</span><span class="h-cam">Drag to move the camera · Scroll to move closer</span></div>
-    </div>
+      <div class="st3d-hint">${light ? '<span>The orange ball is your light. Pick a direction below and watch the shadows move.</span>' : '<span class="h-scene">Drag to orbit · Right-drag or Shift to pan · Scroll to zoom</span><span class="h-cam">Drag to move the camera · Scroll to move closer</span>'}</div>
+    </div>`;
+}
+function stepCamera() {
+  return `
+    ${stScene(3)}
+    ${st3dBox(false)}
     ${stF('Angle', stGrid('st-pcs--6 st-pcs--sm', ST_ANGLE.map(([v]) => stPhoto('angle', v, v, '', `${IMG}term/${slugOf(v)}.jpg`)).join('')) + stTipRow('angle', ST_ANGLE) + stOwn('angle', ST_ANGLE, 'Or your own angle, or move the camera above'))}
     ${stF('Shot size', stGrid('st-pcs--7 st-pcs--sm', ST_SHOT.map(([v]) => stPhoto('shot', v, v, '', GEN('shot-' + slugOf(v)))).join('')) + stTipRow('shot', ST_SHOT))}
-    ${stMore('camera', `More: lens (${esc(S.lens)}), focus, camera look`, `
-      ${stF('Lens', stGrid('st-pcs--6 st-pcs--sm', ST_LENS.map(([v]) => stPhoto('lens', v, v, '', GEN('lens-' + slugOf(v)))).join('')) + stTipRow('lens', ST_LENS) + stOwn('lens', ST_LENS, 'Or your own lens'))}
+    ${stF('Lens', stGrid('st-pcs--6 st-pcs--sm', ST_LENS.map(([v]) => stPhoto('lens', v, v, '', GEN('lens-' + slugOf(v)))).join('')) + stTipRow('lens', ST_LENS))}
+    ${stMore('camera', `More: own lens, focus (${esc(S.focus.split(',')[0])}), camera look`, `
+      ${stOwn('lens', ST_LENS, 'Or your own lens')}
       ${stF('Focus', stGrid('st-pcs--5 st-pcs--sm', ST_FOCUS.map(([v]) => stPhoto('focus', v, v.replace(/^(shallow depth of field|soft background|deep focus), /, ''), '', GEN('focus-' + slugOf(v)))).join('')) + stTipRow('focus', ST_FOCUS))}
       ${stF('Camera look', stGrid('st-pcs--6 st-pcs--sm', ST_LOOK.map(([v]) => stPhoto('look', v, v, '', GEN('look-' + slugOf(v)))).join('')) + stTipRow('look', ST_LOOK) + stOwn('look', ST_LOOK, 'Or your own film look'))}`)}`;
 }
@@ -286,6 +374,8 @@ function stepLight() {
   const tab = S.lightTab || 'Natural';
   const dirImg = ([v, , img, flip]) => v === 'side lit from right' ? [GEN('ldir-side-lit-from-right'), false] : v === 'front soft light' ? [GEN('ldir-front-soft-light'), false] : [`${IMG}term/${img}.jpg`, flip];
   return `
+    ${stScene(4)}
+    ${st3dBox(true)}
     <div class="st-tabs">${Object.keys(ST_LIGHT).map(t => `<button type="button" class="st-tab ${tab === t ? 'is-on' : ''}" data-ltab="${t}">${t}</button>`).join('')}</div>
     ${stGrid('st-pcs--6 st-pcs--sm', ST_LIGHT[tab].map(([v]) => stPhoto('light', v, v, '', `${IMG}term/${slugOf(v)}.jpg`)).join(''))}
     ${stTipRow('light', Object.values(ST_LIGHT).flat())}
@@ -294,6 +384,7 @@ function stepLight() {
 }
 function stepLook() {
   return `
+    ${stScene(5)}
     <div class="st-row">
       ${stF('Layout', stSelect('layout', ST_OPT.layout) + stOwn('layout', ST_OPT.layout))}
       ${stF('Space for text', stSelect('space', ST_OPT.space) + stOwn('space', ST_OPT.space))}
@@ -331,7 +422,7 @@ function stepFinish() {
 const ST_STEP_FN = [stepBrief, stepPeople, stepPlace, stepCamera, stepLight, stepLook, stepFinish];
 
 function stStepDone(i) {
-  return [!!S.ind || !!S.ownDir, stPeopleOn() ? !!S.action : !!S.subject, !!S.place, true, true, true, true][i];
+  return i === 0 ? !!(S.ind || S.ownDir) && !!S.seen[0] : !!S.seen[i];
 }
 
 /* ---------- render ---------- */
@@ -366,13 +457,17 @@ function stRenderStep() {
       <button class="btn btn--ghost" data-go-step="${i - 1}" ${i === 0 ? 'disabled' : ''}>Back</button>
       ${i < ST_STEPS.length - 1 ? `<button class="btn" data-go-step="${i + 1}">Next: ${ST_STEPS[i + 1][1]}</button>` : '<button class="btn" data-copyall="1">Copy the prompt</button>'}
     </div>`;
-  if (i === 3) stMount3D();
+  if (i === 3 || i === 4) stMount3D();
   if (window.lucide) lucide.createIcons();
+}
+function st3dState() {
+  const p = stProf();
+  return Object.assign({}, S, { subj: p ? p.subj : 'person', placeImg: stPlaceImg(), lightMode: S.step === 4 });
 }
 function stMount3D() {
   const el = $('#st3d'); if (!el) return;
-  if (window.ST3D) window.ST3D.mount(el, S);
-  else document.addEventListener('st3d-ready', () => window.ST3D.mount($('#st3d'), S), { once: true });
+  if (window.ST3D) window.ST3D.mount(el, st3dState());
+  else document.addEventListener('st3d-ready', () => window.ST3D.mount($('#st3d'), st3dState()), { once: true });
 }
 
 /* ---------- the prompt ---------- */
@@ -380,30 +475,37 @@ function stBuild() {
   const ind = stInd(), dir = stDir(), people = stPeopleOn();
   const ageTxt = { child: 'a child of about 8', teen: 'a teenager', '20s': 'in their 20s', '30s': 'in their 30s', '40s': 'in their 40s', '50s': 'in their 50s', '60s': 'in their 60s' }[S.age];
   const city = (ST_COUNTRY[S.country] || []).length ? (S.city && S.city !== 'Any city' ? `${S.city}, ${S.country}` : S.country) : (S.cityOther || '');
-  const place = `${/^[aeiou]/i.test(S.place) ? 'an ' : 'a '}${S.place}${city ? ' in ' + city : ''}`;
+  const place = `${/^[aeiou]/i.test(S.place) ? 'an ' : 'a '}${S.place}${city && !/studio|set$|backdrop|screen|window seat/i.test(S.place) ? ' in ' + city : ''}`;
   let shot = '';
   if (people) {
     const g = S.gender === 'woman' ? 'woman' : 'man';
     const who = S.age === 'child' ? `An ordinary ${S.culture} child of about 8` : S.age === 'teen' ? `An ordinary ${S.culture} teenager` : `An ordinary ${S.culture} ${g} ${ageTxt}`;
-    const clothes = S.clothing || stClothes(S.culture, g, S.age);
+    const rc = stRoleClothes(S.role, g), plain = stClothes(S.culture, g, S.age);
+    const clothes = S.clothing || rc || plain;
+    const many = S.people !== 'one', groupRole = /couple|family|team|kids|children|group/i.test(S.role);
     if (S.people === 'one') shot = `ONLY ONE PERSON. ${who}, ${clothes}`;
     else if (S.people === 'two') shot = S.gender === 'mixed'
-      ? `ONLY TWO PEOPLE. An ordinary ${S.culture} man and woman${S.age === 'child' || S.age === 'teen' ? '' : ' ' + ageTxt}, he wears ${S.clothing || stClothes(S.culture, 'man', S.age)}, she wears ${stClothes(S.culture, 'woman', S.age)}`
-      : `ONLY TWO PEOPLE. Two ordinary ${S.culture} ${g === 'woman' ? 'women' : 'men'} ${ageTxt}, ${clothes}`;
-    else shot = `A small group of three to four ordinary ${S.culture} people ${ageTxt}, ${S.gender === 'mixed' ? 'men and women' : (S.gender === 'woman' ? 'women' : 'men')}, ${clothes}`;
+      ? `ONLY TWO PEOPLE. An ordinary ${S.culture} man and woman${S.age === 'child' || S.age === 'teen' ? '' : ' ' + ageTxt}, he wears ${S.clothing || rc || stClothes(S.culture, 'man', S.age)}, she wears ${stClothes(S.culture, 'woman', S.age)}`
+      : `ONLY TWO PEOPLE. Two ordinary ${S.culture} ${g === 'woman' ? 'women' : 'men'} ${ageTxt}${rc && !S.clothing ? `, the ${S.role} in ${rc}, the other in ${plain}` : ', ' + clothes}`;
+    else shot = `A small group of three to four ordinary ${S.culture} people ${ageTxt}, ${S.gender === 'mixed' ? 'men and women' : (S.gender === 'woman' ? 'women' : 'men')}, ${rc && !S.clothing && !groupRole ? `the ${S.role} in ${rc}, the others in ${plain}` : clothes}`;
     shot += `${S.action ? ', ' + S.action : ''}, in ${place}.`;
+    if (S.role) shot += many && !groupRole ? ` One of them is the ${S.role}.` : ` Role in the story: ${S.role}.`;
+    if (S.props.length) shot += ` In the scene: ${S.props.join(', ')}.`;
     if (S.subject) shot += ` ${cap(S.subject)}.`;
-  } else shot = `${S.subject ? cap(S.subject) : 'The product'}, in ${place}. No people.`;
+  } else {
+    const subj = stProf() ? ST_SUBJ_WORD[stProf().subj] : 'product';
+    shot = `${S.subject ? cap(S.subject) : 'The ' + (subj === 'place' ? 'scene' : subj)}, in ${place}.${S.props.length ? ' With ' + S.props.join(', ') + '.' : ''} No people.`;
+  }
   if (S.placeNote) shot += ` ${cap(S.placeNote)}.`;
   const mats = ST_MATERIALS[S.country];
-  if (mats && S.place !== 'plain studio backdrop' && !['desert', 'beach'].includes(S.place)) shot += ` Local materials: ${mats}.`;
+  if (mats && !/studio|backdrop|set$|desert|beach|highway|landscape|screen|window seat|drone|from above/i.test(S.place)) shot += ` Local materials: ${mats}.`;
 
   const camera = `${cap(S.shot)}, ${S.lens.replace(/ (wide|documentary|natural|portrait|macro)$/, '')}, ${S.angle}, ${S.focus}. ${cap(S.look)}.`;
   const light = `${cap(S.light)}, ${S.ldir}, ${S.time}.${S.rules.light && !/(golden|neon|candle|moon|low key)/.test(S.light + S.time) ? ' Neutral daylight, true white balance.' : ''}`;
   const look = [];
   if (S.ownDir) look.push(`Art direction: ${S.ownDir.replace(/\.$/, '')}.`);
   else if (dir) { const ad = ST_AD[S.ind + '-' + S.dir]; look.push(ad ? `Art direction "${dir.t}": ${ad[0]} Mood: ${ad[1].toLowerCase()}. ${ad[2]}` : `Art direction "${dir.t}": ${dir.k}.`); }
-  look.push(`${cap(S.layout)}, ${S.space}.`);
+  if (S.seen[5]) look.push(`${cap(S.layout)}, ${S.space}.`);
   const pal = (S.palette.length && S.refUse.includes('colour')) ? S.palette : (S.useDirPal && dir && !S.ownDir ? dir.pal : []);
   if (pal.length) look.push(`Palette ${pal.join(', ')}, shown through real objects, not coloured light.`);
   if (S.material.length) look.push(`Materials: ${S.material.join(', ')}.`);
@@ -420,7 +522,7 @@ function stBuild() {
 }
 function stChecks() {
   const out = [];
-  const free = [S.subject, S.action, S.clothing, S.placeNote, S.extraNeg].join(' ').toLowerCase();
+  const free = [S.subject, S.action, S.clothing, S.placeNote, S.extraNeg, S.role, S.ownDir].join(' ').toLowerCase();
   const bad = ST_BANNED.filter(w => free.includes(w));
   if (bad.length) out.push(['warn', `Remove “${bad.join('”, “')}”. Write real, ordinary, candid instead.`]);
   if (/golden hour/.test(S.light + ' ' + S.time) && S.rules.light) out.push(['warn', 'Golden hour fights the light rule. Use morning or midday for real-life shots.']);
@@ -432,17 +534,44 @@ function stChecks() {
   return out;
 }
 function stBoard() {
-  const i = stInd(), cells = [];
+  const i = stInd(), cells = [], sn = S.seen;
   if (i && S.dir > -1 && !S.ownDir) cells.push([`${IMG}ind/${i.id}-${S.dir}.jpg`, i.dirs[S.dir].t]);
-  const preset = ST_ANGLE.find(a => a[0] === S.angle) || ST_ANGLE.find(a => S.angle.toLowerCase().startsWith(a[0].split(' ')[0].toLowerCase())) || ST_ANGLE[0];
-  cells.push([`${IMG}term/${slugOf(preset[0])}.jpg`, preset[0] === S.angle ? S.angle : 'Your camera']);
-  cells.push([`${IMG}term/${slugOf(S.light)}.jpg`, S.light]);
-  const ld = ST_LDIR.find(x => x[0] === S.ldir); if (ld) cells.push([`${IMG}term/${ld[2]}.jpg`, S.ldir, ld[3]]);
-  return `<div class="st-board">${cells.map(([src, t, flip]) => `<figure><img src="${src}" alt="" loading="lazy"${flip ? ' style="transform:scaleX(-1)"' : ''}><figcaption>${esc(t)}</figcaption></figure>`).join('')}</div>`;
+  if (sn[1] && stPeopleOn() && stRoleImg(S.role)) cells.push([stRoleImg(S.role), S.role]);
+  if ((sn[2] || (sn[0] && i)) && stPlaceImg()) cells.push([stPlaceImg(), S.place]);
+  if (sn[3]) {
+    const preset = ST_ANGLE.find(a => a[0] === S.angle) || ST_ANGLE.find(a => S.angle.toLowerCase().startsWith(a[0].split(' ')[0].toLowerCase())) || ST_ANGLE[0];
+    cells.push([`${IMG}term/${slugOf(preset[0])}.jpg`, preset[0] === S.angle ? S.angle : 'Your camera']);
+  }
+  if (sn[4]) {
+    cells.push([`${IMG}term/${slugOf(S.light)}.jpg`, S.light]);
+    const ld = ST_LDIR.find(x => x[0] === S.ldir); if (ld && cells.length < 6) cells.push([`${IMG}term/${ld[2]}.jpg`, S.ldir, ld[3]]);
+  }
+  if (!cells.length) return '';
+  return `<div class="st-board" style="grid-template-columns:repeat(${Math.max(3, cells.length)},1fr)">${cells.map(([src, t, flip]) => `<figure class="is-new"><img src="${src}" alt="" loading="lazy"${flip ? ' style="transform:scaleX(-1)"' : ''}><figcaption>${esc(t)}</figcaption></figure>`).join('')}</div>`;
 }
+let stShown = new Set();
 function stRenderOut() {
-  const p = stBuild();
-  const parts = [['The shot', p.shot], ['Camera', p.camera], ['Light', p.light], ['Look', p.look], ['Rules', p.rules.join(' ')], ['Avoid', p.neg + '.'], ['Format', p.fmt]].filter(x => x[1]);
+  const p = stBuild(), sn = S.seen, briefed = !!(S.ind || S.ownDir);
+  const parts = [
+    ['The shot', briefed && (sn[0] || sn[1] || sn[2]) && p.shot],
+    ['Camera', sn[3] && p.camera], ['Light', sn[4] && p.light],
+    ['Look', (briefed && sn[0] || sn[5]) && p.look],
+    ['Rules', sn[6] && p.rules.join(' ')], ['Avoid', sn[6] && p.neg + '.'], ['Format', sn[6] && p.fmt]
+  ].filter(x => x[1]);
+  if (!parts.length) {
+    stShown = new Set();
+    $('#st-out').innerHTML = `<div class="st-out__card st-out__card--empty">
+      <div class="st-out__eyebrow">Your prompt</div>
+      <div class="st-empty"><i data-lucide="sparkles"></i><b>Empty for now.</b><span>Pick a client field and a direction. Each answer adds a line here, in the right order.</span></div>
+      <ol class="st-empty__list">${['The shot', 'Camera', 'Light', 'Look', 'Rules and format'].map(t => `<li>${t}</li>`).join('')}</ol>
+    </div>`;
+    $('#st-out').dataset.full = '';
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+  const fresh = parts.filter(([t]) => !stShown.has(t)).map(([t]) => t);
+  stShown = new Set(parts.map(([t]) => t));
+  const waiting = ['The shot', 'Camera', 'Light', 'Look', 'Rules'].filter(t => !stShown.has(t));
   const full = parts.map(([t, x], k) => k === 0 ? x : `${t}: ${x}`).join('\n\n');
   const done = ST_STEPS.filter((_, i) => stStepDone(i)).length;
   $('#st-out').innerHTML = `
@@ -452,7 +581,7 @@ function stRenderOut() {
         <button class="btn btn--small" data-copyall="1">Copy</button>
       </div>
       ${stBoard()}
-      <div class="st-text">${parts.map(([t, x]) => `<p><b>${t}</b> ${esc(x)}</p>`).join('')}</div>
+      <div class="st-text">${parts.map(([t, x]) => `<p class="${fresh.includes(t) ? 'is-new' : ''}"><b>${t}</b> ${esc(x)}</p>`).join('')}${waiting.length ? `<p class="st-wait">Still to come: ${waiting.join(', ')}</p>` : ''}</div>
       <div class="st-checks">${stChecks().map(([t, m]) => `<p class="st-ck st-ck--${t}">${esc(m)}</p>`).join('')}</div>
     </div>
     <details class="st-space">
@@ -464,10 +593,11 @@ function stRenderOut() {
   $('#st-out').dataset.full = full;
 }
 function stChanged(rerenderStep) {
+  S.seen = S.seen || {}; S.seen[S.step] = true;
   stSave(); stRenderOut(); stRenderRail();
   if (rerenderStep) stRenderStep();
-  if (S.step === 3 && window.ST3D) {
-    window.ST3D.update(S);
+  if ((S.step === 3 || S.step === 4) && window.ST3D) {
+    window.ST3D.update(st3dState());
     const hud = $('.st3d-hud'); if (hud) hud.innerHTML = `<b>${esc(S.angle)}</b> · ${esc(S.shot)} · ${esc(S.lens)}`;
   }
 }
@@ -505,27 +635,35 @@ document.addEventListener('click', e => {
   const v = $('#view-studio'); if (!v || !v.classList.contains('is-active')) return;
   const t = e.target.closest('button'); if (!t || !v.contains(t)) return;
   if (t.dataset.step !== undefined || t.dataset.goStep !== undefined) {
-    S.step = Math.max(0, Math.min(ST_STEPS.length - 1, +(t.dataset.step ?? t.dataset.goStep)));
-    stSave(); stRenderRail(); stRenderStep();
+    const to = Math.max(0, Math.min(ST_STEPS.length - 1, +(t.dataset.step ?? t.dataset.goStep)));
+    if (t.dataset.goStep !== undefined && to > S.step && (S.ind || S.ownDir || S.step > 0)) S.seen[S.step] = true;
+    S.step = to;
+    stSave(); stRenderRail(); stRenderStep(); stRenderOut();
     $('#st-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return;
   }
-  if (t.dataset.ind) { S.ind = t.dataset.ind; S.dir = -1; S.indOpen = false; return stChanged(true); }
+  if (t.dataset.ind) { stPickInd(t.dataset.ind); return stChanged(true); }
   if (t.dataset.indopen) { S.indOpen = true; return stChanged(true); }
-  if (t.dataset.dir !== undefined) { S.dir = S.dir === +t.dataset.dir ? -1 : +t.dataset.dir; return stChanged(true); }
+  if (t.dataset.dir !== undefined) {
+    S.dir = S.dir === +t.dataset.dir ? -1 : +t.dataset.dir;
+    if (S.dir > -1) { stApplyPreset(); toast('Direction set', 'People, place, camera and light now follow it. Change anything.'); } else S.sugg = {};
+    return stChanged(true);
+  }
   if (t.dataset.ltab) { S.lightTab = t.dataset.ltab; return stChanged(true); }
   if (t.dataset.rule) { S.rules[t.dataset.rule] = !S.rules[t.dataset.rule]; S.rules[t.dataset.rule + 'Touched'] = true; return stChanged(true); }
   if (t.dataset.k) {
     const k = t.dataset.k, val = t.dataset.v;
     if (t.dataset.multi) S[k] = (S[k] || []).includes(val) ? S[k].filter(x => x !== val) : [...(S[k] || []), val];
     else S[k] = val;
+    if (k === 'role') { if (S.people === 'none') S.people = 'one'; stRoleSex(); }
+    if (k === 'people' && val !== 'none' && !S.role && stProf()) S.role = stProf().roles[0];
     if (k === 'people') { if (S.people === 'one' && S.gender === 'mixed') S.gender = 'man'; if (!S.rules.eyesTouched) S.rules.eyes = S.people === 'two' || S.people === 'group'; }
     return stChanged(true);
   }
   if (t.dataset.copy) return stCopy(t.dataset.copy, 'Copied ' + t.dataset.copy);
   if (t.dataset.copytxt) return stCopy(t.dataset.copytxt);
   if (t.dataset.copyall) return stCopy($('#st-out').dataset.full, 'Prompt copied');
-  if (t.id === 'st-reset') { if (!confirm('Clear every answer and start over?')) return; S = JSON.parse(JSON.stringify(ST_DEFAULT)); stRefImg = ''; stSave(); return renderStudio(); }
+  if (t.id === 'st-reset') { if (!confirm('Clear every answer and start over?')) return; S = JSON.parse(JSON.stringify(ST_DEFAULT)); stRefImg = ''; stShown = new Set(); stSave(); return renderStudio(); }
   if (t.id === 'st-ref-clear') { stRefImg = ''; S.palette = []; S.refUse = []; return stChanged(true); }
 });
 document.addEventListener('input', e => {
@@ -533,6 +671,7 @@ document.addEventListener('input', e => {
   if (t.dataset.in) { S[t.dataset.in] = t.value; stChanged(false); if (t.dataset.in === 'ownDir') $$('#st-panel .st-dir').forEach(b => b.classList.toggle('is-on', !t.value && +b.dataset.dir === S.dir)); }
   else if (t.dataset.own) {
     const k = t.dataset.own; S[k] = t.value.trim() || ST_DEFAULT[k];
+    if (k === 'role' && S[k] && S.people === 'none') S.people = 'one';
     t.closest('.st-f, .st-panel__body').querySelectorAll(`[data-k="${k}"]`).forEach(b => b.classList.toggle('is-on', b.dataset.v === S[k]));
     stChanged(false);
   }
@@ -564,8 +703,8 @@ document.addEventListener('toggle', e => {
   S.open = S.open || {}; S.open[d.dataset.more] = d.open; stSave();
 }, true);
 document.addEventListener('st3d-camera', e => {
-  S.angle = e.detail.angle; S.shot = e.detail.shot;
-  stSave(); stRenderOut();
+  S.angle = e.detail.angle; S.shot = e.detail.shot; S.seen[3] = true;
+  stSave(); stRenderOut(); stRenderRail();
   $$('#st-panel [data-k="angle"], #st-panel [data-k="shot"]').forEach(b => b.classList.toggle('is-on', b.dataset.v === S[b.dataset.k]));
   const own = $('#st-panel [data-own="angle"]'); if (own) own.value = S.angle;
   const w = $('#st-panel [data-own="angle"]') && $('#st-panel [data-own="angle"]').previousElementSibling;
