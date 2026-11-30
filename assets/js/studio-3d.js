@@ -301,7 +301,7 @@ function pose(s) {
   if (cam.special === 'desk' && key === 'person') { look.set(0, 0.76, 0.55); pos = new THREE.Vector3(0, 0.76 + Math.max(1.6, d), 0.56); }
   if (cam.special === 'interior' && key === 'car') { pos = new THREE.Vector3(0.35, 1.12, -1.05); look.set(0, 0.95, 2.2); }
   pos.y = Math.max(0.06, pos.y);
-  return { pos, look, fov: cam.fov, roll, ots, aspect: cam.anamorphic ? 2.39 : (RATIO[s.ratio] || 0.8) };
+  return { pos, look, fov: cam.fov, roll, ots, aspect: cam.anamorphic ? 2.39 : (s.aspect || 0.8) };
 }
 function apply(s) {
   lastState = s;

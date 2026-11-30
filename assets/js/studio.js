@@ -24,10 +24,35 @@ const ST_OPT = {
   age: [['child', 'Child'], ['teen', 'Teen'], ['20s', '20s'], ['30s', '30s'], ['40s', '40s'], ['50s', '50s'], ['60s', '60+']],
   culture: ['Saudi', 'Emirati', 'Kuwaiti', 'Qatari', 'Bahraini', 'Omani', 'Egyptian', 'Levantine', 'Moroccan', 'South Asian', 'East Asian', 'European', 'African', 'Latin American'],
   space: ['no text in image', 'clean top third', 'empty left half', 'empty right half', 'plain wall behind subject'],
-  ratio: [['4:5', '4:5 post'], ['9:16', '9:16 story'], ['1:1', '1:1'], ['16:9', '16:9'], ['4:3', '4:3']],
-  res: [['1K', '1K test'], ['2K', '2K final']],
+  res: [['1K', '1K test'], ['2K', '2K final'], ['4K', '4K print']],
   model: [['nano', 'Nano Banana 2.1'], ['gpt', 'GPT 2.6']]
 };
+/* output sizes: [id, name, width, height, use] */
+const ST_SIZES = [
+  ['ig-post', 'Instagram post', 1080, 1350, 'Feed, the best default'],
+  ['story', 'Story or Reel', 1080, 1920, 'Full phone screen'],
+  ['square', 'Square', 1080, 1080, 'Feed, profile, ads'],
+  ['portrait-3-4', 'Portrait 3:4', 1536, 2048, 'Posters, print'],
+  ['pin', 'Pinterest', 1000, 1500, 'Tall pins'],
+  ['landscape', 'Landscape 16:9', 1920, 1080, 'Screens, video'],
+  ['photo-3-2', 'Photo 3:2', 2048, 1365, 'Classic camera frame'],
+  ['link', 'LinkedIn or link', 1200, 627, 'Link previews, LinkedIn'],
+  ['x-post', 'X post', 1600, 900, 'Timeline images'],
+  ['youtube', 'YouTube thumbnail', 1280, 720, 'Thumbnails'],
+  ['web-hero', 'Website hero', 2400, 1000, 'Wide banner at the top of a page'],
+  ['cinema', 'Cinema 21:9', 2520, 1080, 'Film look, wide banners'],
+  ['a4', 'A4 print', 2480, 3508, 'Flyers, brochures at 300 dpi'],
+  ['billboard', 'Billboard 3:1', 3000, 1000, 'Outdoor, roadside']
+];
+const stGcd = (a, b) => b ? stGcd(b, a % b) : a;
+function stRatio(w, h) {
+  w = Math.round(+w) || 1; h = Math.round(+h) || 1;
+  const known = [[1, 1], [4, 5], [5, 4], [3, 4], [4, 3], [2, 3], [3, 2], [9, 16], [16, 9], [21, 9], [3, 1], [1.91, 1], [2, 1], [12, 5]];
+  const r = w / h, hit = known.find(([x, y]) => Math.abs(x / y - r) < 0.012);
+  if (hit) return hit[0] + ':' + hit[1];
+  const g = stGcd(w, h); return (w / g) + ':' + (h / g);
+}
+const stSizeImg = () => S.ind && S.dir > -1 && !S.ownDir ? IMG + 'ind/' + S.ind + '-' + S.dir + '.jpg' : stPlaceImg();
 const ST_GEN_PLACES = ['beach', 'cafe', 'car interior', 'classroom', 'clinic', 'construction site', 'desert', 'factory floor', 'home kitchen', 'home living room', 'hospital corridor', 'hotel lobby', 'hotel room', 'mall', 'meeting room', 'office', 'plain studio backdrop', 'restaurant', 'rooftop', 'shop', 'street', 'warehouse'];
 const ST_GEN_MATS = ['brushed brass', 'frosted glass', 'linen', 'matte ceramic', 'raw concrete', 'travertine', 'walnut'];
 const ST_COUNTRY = {
@@ -92,7 +117,7 @@ const ST_DEFAULT = {
   country: 'Saudi Arabia', city: 'Riyadh', cityOther: '', place: 'office', placeNote: '', time: 'morning',
   shot: 'medium close-up', lens: '50mm natural', focus: 'soft background, f/2.8', angle: 'eye level', look: 'full-frame digital, true colour',
   light: 'window light', lightTab: 'Natural', ldir: 'window light from the left', layout: 'rule of thirds', space: 'no text in image', material: [],
-  useDirPal: true, palette: [], refUse: [], extraNeg: '', model: 'nano', ratio: '4:5', res: '2K',
+  useDirPal: true, palette: [], refUse: [], extraNeg: '', model: 'nano', size: 'ig-post', w: 1080, h: 1350, res: '2K',
   role: '', props: [], sugg: {}, seen: {}, typed: {}, dirFx: '',
   rules: Object.fromEntries(ST_RULES.map(r => [r[0], r[0] !== 'writing' && r[0] !== 'eyes']))
 };
@@ -434,11 +459,22 @@ const stRuleOn = id => S.rules[id] !== false && (S.rules[id] || RX[stFocus()] &&
 function stepFinish() {
   const rules = stRulesNow(), on = rules.filter(([id]) => stRuleOn(id)).length;
   return `
+    ${stF('Size and shape', `<div class="st-sizes">${ST_SIZES.map(([id, t, w, h, use]) => {
+      const on = S.size === id, img = stSizeImg();
+      return `<button type="button" class="st-size ${on ? 'is-on' : ''}" data-size="${id}">
+        <span class="st-size__box"><span class="st-size__frame" style="aspect-ratio:${w}/${h};${w / h >= 1 ? 'width:100%' : 'height:100%'}">${img ? `<img src="${img}" alt="" loading="lazy">` : ''}</span></span>
+        <span class="st-size__t">${esc(t)}</span><span class="st-size__d">${stRatio(w, h)} · ${w} x ${h}</span>${use ? `<span class="st-size__u">${esc(use)}</span>` : ''}</button>`; }).join('')}</div>`, 'One single image in that shape')}
+    <div class="st-custom ${S.size === 'custom' ? 'is-on' : ''}">
+      <span class="st-label">Or type your own size</span>
+      <label>Width <input type="number" min="64" max="10000" class="st-in" data-dim="w" value="${S.w}"></label>
+      <span class="st-custom__x">x</span>
+      <label>Height <input type="number" min="64" max="10000" class="st-in" data-dim="h" value="${S.h}"></label>
+      <span class="st-custom__r">px · <b>${stRatio(S.w, S.h)}</b></span>
+    </div>
     <div class="st-row">
       ${stF('Model', stChips('model', ST_OPT.model))}
-      ${stF('Size', stChips('res', ST_OPT.res))}
+      ${stF('Quality', stChips('res', ST_OPT.res))}
     </div>
-    ${stF('Format', stChips('ratio', ST_OPT.ratio))}
     ${stMore('rules', `Realism rules for this ${FX_NAME[stFocus()].toLowerCase()} shot: ${on} on`, `
       <div class="st-rules">${rules.map(([id, name, , w]) => `<button type="button" class="st-rule ${stRuleOn(id) ? 'is-on' : ''}" data-rule="${id}">
           <span class="st-rule__img">${`<img src="${id === 'real' ? GEN('rule-real') : IMG + 'rule/' + id + '.jpg'}" alt="" loading="lazy">`}</span>
@@ -495,7 +531,7 @@ function st3dState(over) {
   const ldv = (LDX[setting].find(x => x[0] === s.ldir) || [0, 0, [-3, 5, 3]])[2];
   const p = stProf();
   return {
-    focus, subj: p ? p.subj : 'person', people: s.people, ratio: s.ratio, placeImg: (() => { const sv = S; S = s; const r = stPlaceImg(); S = sv; return r; })(),
+    focus, subj: p ? p.subj : 'person', people: s.people, aspect: (+s.w || 4) / (+s.h || 5), placeImg: (() => { const sv = S; S = s; const r = stPlaceImg(); S = sv; return r; })(),
     lightMode: S.step === 4, custom: !an,
     cam: { el: an ? an[2] : 0, az: an ? an[3] : 0, special: (an && an[4]) || sh[5] || '', d: sh[2], y: sh[3], fel: sh[4] == null ? null : sh[4], fov: ln ? ln[2] : 40, anamorphic: s.lens === 'anamorphic' },
     lt: { col: lt[2], inten: lt[3], hem: lt[4] }, lv: ldv,
@@ -553,6 +589,7 @@ function stBuild() {
     else if (S.people === 'scale') shot += ' No main person. Two or three tiny people far away for scale only, faces not visible.';
     else shot += ' No people.';
   }
+  shot = 'One single photograph. ' + shot;
   if (S.placeNote) shot += ` ${cap(S.placeNote)}.`;
   const mats = ST_MATERIALS[S.country];
   if (mats && setting === 'indoor' && !/interior|window seat|stage|booth|hall|gym|warehouse|server|showroom|store|studio/i.test(S.place)) shot += ` Local materials: ${mats}.`;
@@ -571,13 +608,14 @@ function stBuild() {
   const neg = people
     ? ['smooth plastic skin', 'CGI', '3D render look', 'over-retouched', 'glossy face', 'advertising smile', 'flat lighting', 'extra fingers', 'readable text', 'fake logos', 'floating objects', 'watermark']
     : ['CGI', '3D render look', 'over-retouched', 'flat lighting', 'readable text', 'fake logos', 'floating objects', 'watermark'];
+  neg.push('grid', 'collage', 'split screen', 'multiple panels', 'diptych', 'triptych', 'borders', 'dividers', 'frame inside the image');
   if (S.people === 'none') neg.push('people', 'faces');
   if (focus === 'building' || focus === 'room') neg.push('bent walls', 'warped verticals');
   if (focus === 'car' || focus === 'vehicle') neg.push('melted wheels', 'wrong badges');
   if (focus === 'food') neg.push('plastic-looking food');
   if (ind) neg.push(ind.neg);
   if (S.extraNeg) neg.push(S.extraNeg);
-  return { shot, camera, light, look: look.join(' '), rules, neg: neg.join(', '), fmt: `${S.ratio}, ${S.res}.` };
+  return { shot, camera, light, look: look.join(' '), rules, neg: neg.join(', '), fmt: `One single photograph, ${stRatio(S.w, S.h)}, ${S.w} x ${S.h} px, ${S.res}. Not a grid, not a collage, no split panels, no borders, no dividers.` };
 }
 function stChecks() {
   const out = [];
@@ -681,6 +719,7 @@ document.addEventListener('click', e => {
   }
   if (t.dataset.ind) { stPickInd(t.dataset.ind); return stChanged(true); }
   if (t.dataset.indopen) { S.indOpen = true; return stChanged(true); }
+  if (t.dataset.size) { const z = ST_SIZES.find(x => x[0] === t.dataset.size); if (z) { S.size = z[0]; S.w = z[2]; S.h = z[3]; } return stChanged(true); }
   if (t.dataset.dirfx !== undefined) { S.dirFx = t.dataset.dirfx; stSave(); return stRenderStep(); }
   if (t.dataset.dir !== undefined) {
     S.dir = S.dir === +t.dataset.dir ? -1 : +t.dataset.dir;
@@ -709,6 +748,12 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target; if (!$('#view-studio') || !$('#view-studio').contains(t)) return;
   if (t.dataset.in) { S[t.dataset.in] = t.value; S.seen[S.step] = true; stSave(); stRenderOut(); if (t.dataset.in === 'ownDir') $$('#st-panel .st-dir').forEach(b => b.classList.toggle('is-on', !t.value && +b.dataset.dir === S.dir)); }
+  else if (t.dataset.dim) {
+    const v = Math.min(10000, Math.round(+t.value) || 0); if (v < 16) return;
+    S[t.dataset.dim] = v; S.size = 'custom'; S.seen[S.step] = true; stSave(); stRenderOut();
+    $$('#st-panel .st-size').forEach(b => b.classList.remove('is-on'));
+    const box = $('#st-panel .st-custom'); if (box) { box.classList.add('is-on'); box.querySelector('.st-custom__r b').textContent = stRatio(S.w, S.h); }
+  }
   else if (t.dataset.own) {
     const k = t.dataset.own; S.typed = S.typed || {};
     if (t.value.trim()) { S[k] = t.value.trim(); S.typed[k] = true; } else { delete S.typed[k]; S[k] = ST_DEFAULT[k]; stFit(); }
