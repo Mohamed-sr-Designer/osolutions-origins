@@ -267,7 +267,7 @@ function stPhoto(key, v, title, tip, img, multi) {
 function stThumb(key, v, title) {
   const on = S[key] === v;
   return `<button type="button" class="st-pc st-pc--3d ${on ? 'is-on' : ''}" data-k="${key}" data-v="${esc(v)}" aria-pressed="${on}">
-    <span class="st-pc__img"><img data-th="${key}" data-thv="${esc(v)}" alt=""><i class="st-pc__load"></i>${sgBadge(key, v)}</span>
+    <span class="st-pc__img"><span class="st-pc__slot" data-th="${key}" data-thv="${esc(v)}"></span><i class="st-pc__load"></i>${sgBadge(key, v)}</span>
     <span class="st-pc__t">${esc(title)}</span></button>`;
 }
 function stOwn(key, list, ph) {
@@ -297,7 +297,7 @@ function stScene(upto) {
   if (upto > 3) items.push(['3d:angle', `${cap(S.angle)}, ${S.lens.split(' ')[0]}`, 'Camera']);
   if (upto > 4) items.push(['3d:light', `${cap(S.light)}`, 'Light']);
   if (!items.length) return '';
-  return `<div class="st-scene">${items.map(([src, t, k], n) => `<button type="button" class="st-scene__i" data-step="${n}">${src.startsWith('3d:') ? `<img data-th="${src.slice(3)}" data-thv="${esc(S[src.slice(3)])}" alt="">` : src ? `<img src="${src}" alt="" loading="lazy">` : '<span class="st-scene__ph"></span>'}<span><small>${esc(k)}</small>${esc(t)}</span></button>`).join('')}</div>`;
+  return `<div class="st-scene">${items.map(([src, t, k], n) => `<button type="button" class="st-scene__i" data-step="${n}">${src.startsWith('3d:') ? `<span class="st-scene__ph" data-th="${src.slice(3)}" data-thv="${esc(S[src.slice(3)])}"></span>` : src ? `<img src="${src}" alt="" loading="lazy">` : '<span class="st-scene__ph"></span>'}<span><small>${esc(k)}</small>${esc(t)}</span></button>`).join('')}</div>`;
 }
 
 /* ---------- steps ---------- */
@@ -545,14 +545,20 @@ function stMount3D() {
 }
 let stThumbJob = 0;
 function stFillThumbs() {
-  const imgs = $$('#st-panel img[data-th]'); if (!imgs.length) return;
+  const imgs = $$('#st-panel [data-th]'); if (!imgs.length) return;
   if (!window.ST3D) { document.addEventListener('st3d-ready', stFillThumbs, { once: true }); return; }
   const job = ++stThumbJob;
   requestAnimationFrame(() => {
     if (job !== stThumbJob) return;
     const states = imgs.map(im => st3dState({ [im.dataset.th]: im.dataset.thv }));
     const urls = window.ST3D.thumbs(states, st3dState());
-    imgs.forEach((im, k) => { if (urls[k]) { im.src = urls[k]; im.parentElement.classList.add('is-ready'); } });
+    imgs.forEach((slot, k) => {
+      if (!urls[k]) return;
+      const im = slot.tagName === 'IMG' ? slot : document.createElement('img');
+      im.alt = ''; im.src = urls[k];
+      if (im !== slot) { im.dataset.th = slot.dataset.th; im.dataset.thv = slot.dataset.thv; slot.replaceWith(im); }
+      im.parentElement.classList.add('is-ready');
+    });
   });
 }
 document.addEventListener('st3d-texture', () => stFillThumbs());
