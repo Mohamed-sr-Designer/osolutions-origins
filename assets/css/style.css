@@ -975,3 +975,27 @@ h1, h2, h3 { margin: 0; font-family: var(--f-display); font-weight: 700; letter-
 .st-empty__list { margin: 0; padding: 0 0 0 18px; color: #6F86A3; font-size: .8rem; line-height: 1.9; }
 .st3d-wrap.is-light .st3d-hint span { display: inline; color: #FFB27A; }
 @media (max-width: 520px) { .st-scene__i { min-width: 140px; } }
+
+/* studio v5: focus logic, 3D option cards, more directions */
+.st-pc--3d .st-pc__img { background: #2a3f5c; position: relative; }
+.st-pc--3d .st-pc__img img:not([src]) { visibility: hidden; }
+.st-pc__load { position: absolute; inset: 0; background: linear-gradient(100deg, #2a3f5c 30%, #35507a 50%, #2a3f5c 70%); background-size: 200% 100%; animation: stShim 1.1s linear infinite; }
+.st-pc__img.is-ready .st-pc__load { display: none; }
+@keyframes stShim { to { background-position: -200% 0; } }
+.st-pc__txt { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px; width: 100%; height: 100%; padding: 8px; text-align: center; font-size: 12px; font-weight: 600; color: var(--navy); background: linear-gradient(135deg, #EEF2F7, #DCE4EE); text-transform: capitalize; line-height: 1.25; }
+.st-pc__txt svg { width: 26px; height: 26px; stroke: var(--orange); }
+.st-pc--switch .st-pc__txt { background: linear-gradient(135deg, #FFF1E6, #FFE0C8); }
+.st-chip.is-sugg:not(.is-on) { border-color: var(--orange); }
+.st-fline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 12px; }
+.st-ftag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #fff; background: var(--navy); padding: 5px 10px 5px 8px; border-radius: 999px; }
+.st-ftag svg { width: 15px; height: 15px; stroke: var(--orange); }
+.st-dirhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.st-chips--sm .st-chip { font-size: 12px; padding: 5px 10px; }
+.st-dirs--many { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.st-dirs--many .st-dir__idea { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.st-dir__img { position: relative; }
+.st-dir__fx { position: absolute; right: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: #fff; background: rgba(17, 37, 62, .82); padding: 3px 8px 3px 6px; border-radius: 999px; backdrop-filter: blur(4px); }
+.st-dir__fx svg { width: 12px; height: 12px; stroke: var(--orange); }
+.st-rule__img .st-pc__txt svg { width: 30px; height: 30px; }
+@media (max-width: 900px) { .st-dirs--many { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .st-dirs--many { grid-template-columns: 1fr; } }
